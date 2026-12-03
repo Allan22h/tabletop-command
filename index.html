@@ -3549,7 +3549,7 @@ function xrFrame(dt){if(globeOn){globeFrame(dt);return;}
   xrUI.position.copy(pw);xrUI.rotation.y=uiYaw;xrUI.scale.setScalar(scene.scale.x);xrUI.updateMatrixWorld();
   // the card row sits at the near edge of the board; lean in and it comes along, a little see-through so the board shows behind it
   const dH=-xrUI.worldToLocal(hp.clone()).x,F=clamp(dH-8,1.5,14.8),see=mix(1,.55,clamp((14.8-F)/8,0,1));
-  cardRow.position.set(-F,G+1.35,0);btnRow.position.set(xrHud.position.x,G+1.45,xrHud.position.z);
+  cardRow.position.set(-F,G+1.35,-3);btnRow.position.set(xrHud.position.x,G+1.45,xrHud.position.z);
   [cardRow,btnRow].forEach(r=>{r.lookAt(hp);r.children.forEach(m=>{m.material.opacity=see;});}); // each row turns as one panel to face the eyes, even from straight above
   [xrHud,xrBanner,xrPromo].forEach(m=>m.lookAt(hp));
   xrBaseFrame(hp);
