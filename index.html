@@ -2064,7 +2064,8 @@ function xpDraw(){const el=$('basePanel'),{ctx:x,c,t}=xrPanel.userData,R=el.getB
 // pointer on the panel: where it lands, in panel pixels
 // hold the trigger (or pinch) on the panel and move up or down: it scrolls like a touch screen; a drag never counts as a click
 let xpDrag=null;
-function xpDragStart(c){if(!xrPanel||!xrPanel.visible||(c.userData.src&&c.userData.src.targetRayMode==='screen'))return; // phone touches scroll it from the touch layerconst p=xpPoint(c);if(!p)return;const R=$('basePanel').getBoundingClientRect();
+function xpDragStart(c){if(!xrPanel||!xrPanel.visible||(c.userData.src&&c.userData.src.targetRayMode==='screen'))return; // phone touches scroll it from the touch layer
+  const p=xpPoint(c);if(!p)return;const R=$('basePanel').getBoundingClientRect();
   xpDrag={c,y0:p.py,s0:xpScroll,k:XP_W/Math.max(1,R.width),moved:false};}
 function xpDragEnd(c){if(!xpDrag||xpDrag.c!==c)return;if(xpDrag.moved)c.userData.dragT=performance.now();xpDrag=null;}
 function xpDragTick(){if(!xpDrag)return;const p=xpPoint(xpDrag.c);if(!p)return;const d=xpDrag.y0-p.py;if(Math.abs(d)>10)xpDrag.moved=true;
