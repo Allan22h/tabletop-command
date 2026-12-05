@@ -309,7 +309,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   #app:has(#coach:not([hidden])):has(#basePanel:not([hidden])) .prompt{top:calc(132px + env(safe-area-inset-top,0px))}}
 /* settings: a sheet of switches, opened from the bottom of the main menu */
 #authDlg .sheet{max-height:calc(100% - 24px);overflow:auto;gap:12px}
-.authsso{display:grid;gap:8px}.sso{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:12px;padding:12px;font:600 16px system-ui,sans-serif;cursor:pointer;border:1px solid transparent}
+.authsso{display:grid;gap:8px}#authGsi{display:flex;justify-content:center;min-height:44px;color-scheme:light}#authGsi[hidden]{display:none}.sso{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:12px;padding:12px;font:600 16px system-ui,sans-serif;cursor:pointer;border:1px solid transparent}
 .sso svg{width:20px;height:20px;flex:none}.sso.google{background:#fff;color:#1f1f1f;border-color:#747775}.sso.apple{background:#000;color:#fff;border-color:#000}
 .author{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.1em}.author::before,.author::after{content:"";flex:1;height:1px;background:var(--edge)}
 .authtabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.05)}.authtabs button{background:transparent;border:0;border-radius:9px;padding:9px;color:var(--muted);font-weight:600;cursor:pointer}.authtabs button[aria-selected="true"]{background:rgba(255,255,255,.12);color:var(--ink)}
@@ -442,6 +442,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <h1 style="font-size:34px">Table<span>combat</span></h1>
     <p style="margin:0;color:var(--muted)" id="authP">Sign in to keep your base safe online and fight other commanders.</p>
     <div class="authsso" id="authSso">
+      <div id="authGsi" hidden></div>
       <button type="button" class="sso google" id="authGoogle" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
       <button type="button" class="sso apple" id="authApple" hidden><svg viewBox="0 0 384 512" aria-hidden="true"><path fill="currentColor" d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>Continue with Apple</button>
       <div class="author" id="authOr" hidden><span>or with email</span></div></div>
@@ -541,7 +542,6 @@ const box={getItem:k=>real.getItem(P+k),setItem:(k,v)=>real.setItem(P+k,String(v
   key:i=>mine()[i]??null,get length(){return mine().length;},clear:()=>mine().forEach(k=>real.removeItem(P+k))};
 try{Object.defineProperty(window,'localStorage',{value:box,configurable:true});}catch(_){}})();
 </script>
-
 <script>
 (function(){
 if(!window.THREE){document.getElementById('loadTxt').textContent='3D needs WebGL and the three.js library, which did not load.';return;}
@@ -4191,6 +4191,22 @@ var NET=(()=>{
     history.replaceState(null,'',here());let v=null;try{v=sessionStorage.getItem('tcPkce');sessionStorage.removeItem('tcPkce');}catch(_){}
     if(err||!v)return 'That sign-in did not finish. Please try again.';
     try{keep(await call('/auth/v1/token?grant_type=pkce',{auth:false,body:{auth_code:code,code_verifier:v}}));ls.del('tc.localAt');return null;}catch(_){return 'That sign-in did not finish. Please try again.';}}
+  // Google's own sign-in button: the sign-in happens on this page's address, so Google's screen names the game, not the database host.
+  // Google hands back a signed token, and the server checks its signature, this game's client id and a one-time number (nonce) made
+  // here, so a token caught on the way or made for another site is refused. Google's script loads only on the sign-in screen
+  const GID='400169612236-9hjlhqpahvuo2k91l3mvpntilges24dp.apps.googleusercontent.com';
+  let gsiP=null;
+  const gsi=()=>gsiP||(gsiP=new Promise((ok,no)=>{if(window.google&&google.accounts&&google.accounts.id)return ok();
+    const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+    s.onload=()=>window.google&&google.accounts&&google.accounts.id?ok():no(new Error('gsi'));s.onerror=()=>{gsiP=null;no(new Error('gsi'));};
+    setTimeout(()=>no(new Error('gsi timeout')),8000);document.head.appendChild(s);}));
+  async function googleButton(box,width,onIn,onErr){await gsi();const raw=b64u(crypto.getRandomValues(new Uint8Array(32)));
+    const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    google.accounts.id.initialize({client_id:GID,nonce:h,auto_select:false,cancel_on_tap_outside:true,itp_support:true,use_fedcm_for_button:true,
+      callback:async r=>{try{if(!r||typeof r.credential!=='string')throw new Error('no token');
+        keep(await call('/auth/v1/token?grant_type=id_token',{auth:false,body:{provider:'google',id_token:r.credential,nonce:raw}}));ls.del('tc.localAt');onIn();}
+        catch(e){onErr(e);googleButton(box,width,onIn,onErr).catch(()=>{});}}});
+    box.textContent='';google.accounts.id.renderButton(box,{type:'standard',theme:'outline',size:'large',text:'continue_with',shape:'rectangular',logo_alignment:'center',width});}
   async function providers(){const s=await call('/auth/v1/settings',{method:'GET',auth:false});return s&&s.external||{};}
   // email and password; new accounts confirm the email with a code first
   async function signUp(email,password){const r=await call('/auth/v1/signup',{auth:false,body:{email,password}});if(r&&r.access_token){keep(r);return 'in';}return 'confirm';}
@@ -4203,7 +4219,7 @@ var NET=(()=>{
     // the base stays safe online; this device is cleared so the next person starts at the sign-in screen
     try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('tc.'))ks.push(k);}ks.forEach(k=>localStorage.removeItem(k));}catch(_){}location.reload();}
 
-  return {st,online,oauth,oauthReturn,providers,signUp,signIn,confirm,resend,forgot,reset,signOut,push,
+  return {st,online,oauth,oauthReturn,providers,googleButton,signUp,signIn,confirm,resend,forgot,reset,signOut,push,
     nameFree:n=>rpc('name_free',{n}),claimName:n=>rpc('claim_name',{n}),setFaction:f=>rpc('set_faction',{f})};
 })();
 
@@ -4251,7 +4267,11 @@ var NET=(()=>{
   (async()=>{const oerr=await NET.oauthReturn(),r=await NET.online();
     if(r==='reload')return;if(r==='ok'||r==='offline')return firstScreen();
     done=firstScreen;el.hidden=false;setMode(ls0()?'in':'new');if(oerr)say(oerr,true);
-    try{const p=await NET.providers();$('authGoogle').hidden=!p.google;$('authApple').hidden=!p.apple;$('authOr').hidden=!p.google&&!p.apple;}
+    try{const p=await NET.providers();$('authApple').hidden=!p.apple;$('authOr').hidden=!p.google&&!p.apple;
+      // Google's own button when its script loads; if it can't (blocked or slow), the plain button signs in the older way
+      if(p.google){const box=$('authGsi');box.hidden=false;
+        NET.googleButton(box,Math.min(400,Math.max(200,$('authSso').clientWidth||320)),()=>finish(),()=>say('Google sign-in did not finish. Please try again.',true))
+          .catch(()=>{box.hidden=true;$('authGoogle').hidden=false;});}}
     catch(_){say('Could not reach the server. Check your connection, then try again.',true);}})();
   // someone who played before accounts existed probably wants to create one; a cleared device most likely has one already
   function ls0(){try{return !localStorage.getItem('tc.base')&&!!localStorage.getItem('tcSignedOut');}catch(_){return false;}}}
