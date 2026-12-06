@@ -316,6 +316,15 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media (max-width:899px),(max-height:520px){#coach{top:calc(38px + env(safe-area-inset-top,0px));font-size:12px;padding:6px 8px 6px 10px}
   #app:has(#coach:not([hidden])):has(#basePanel:not([hidden])) .prompt{top:calc(132px + env(safe-area-inset-top,0px))}}
 /* settings: a sheet of switches, opened from the bottom of the main menu */
+#authDlg .sheet{max-height:calc(100% - 24px);overflow:auto;gap:12px}
+.authsso{display:grid;gap:8px}.authpriv{margin:4px 0 0;text-align:center;font-size:12px}.authpriv a{color:inherit;opacity:.75}#acctPriv{text-decoration:none}
+#authGsi{display:flex;justify-content:center;min-height:44px;color-scheme:light}#authGsi[hidden]{display:none}.sso{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:12px;padding:12px;font:600 16px system-ui,sans-serif;cursor:pointer;border:1px solid transparent}
+.sso svg{width:20px;height:20px;flex:none}.sso.google{background:#fff;color:#1f1f1f;border-color:#747775}.sso.apple{background:#000;color:#fff;border-color:#000}
+.author{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.1em}.author::before,.author::after{content:"";flex:1;height:1px;background:var(--edge)}
+.authtabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.05)}.authtabs button{background:transparent;border:0;border-radius:9px;padding:9px;color:var(--muted);font-weight:600;cursor:pointer}.authtabs button[aria-selected="true"]{background:rgba(255,255,255,.12);color:var(--ink)}
+.authform{display:grid;gap:8px}.authform input{font:600 16px var(--f-mono);padding:12px 14px;border-radius:12px;border:1px solid var(--edge);background:rgba(0,0,0,.35);color:var(--ink);min-width:0;width:100%;box-sizing:border-box}
+.authpw{position:relative}.authpw input{padding-right:70px}.authpw .tbtn{position:absolute;right:8px;top:50%;transform:translateY(-50%)}
+.linkbtn{background:none;border:0;color:var(--gold);font-size:14px;padding:4px;cursor:pointer;justify-self:center}
 #settings .sheet{max-height:calc(100% - 24px);overflow:auto;gap:14px}
 .setgrp{display:grid;gap:4px}
 .setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);cursor:pointer}
@@ -438,6 +447,26 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <button type="button" class="primary" id="facOk" disabled>Continue</button>
     <button type="button" class="secondary" id="facCancel">Cancel</button>
   </div></div>
+  <div class="screen" id="authDlg" hidden style="z-index:40"><div class="sheet">
+    <span class="lbl" id="authLbl">Welcome, commander</span>
+    <h1 style="font-size:34px">Table<span>combat</span></h1>
+    <p style="margin:0;color:var(--muted)" id="authP">Sign in to keep your base safe online and fight other commanders.</p>
+    <div class="authsso" id="authSso">
+      <div id="authGsi" hidden></div>
+      <button type="button" class="sso google" id="authGoogle" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
+      <button type="button" class="sso apple" id="authApple" hidden><svg viewBox="0 0 384 512" aria-hidden="true"><path fill="currentColor" d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>Continue with Apple</button>
+      <div class="author" id="authOr" hidden><span>or with email</span></div></div>
+    <div class="authtabs" role="tablist"><button type="button" role="tab" id="authTabNew" aria-selected="true">Create account</button><button type="button" role="tab" id="authTabIn" aria-selected="false">Sign in</button></div>
+    <div class="authform">
+      <input id="authEmail" type="email" autocomplete="email" spellcheck="false" maxlength="254" placeholder="Email">
+      <div class="authpw"><input id="authPw" type="password" autocomplete="new-password" maxlength="72" placeholder="Password (8+ characters)"><button type="button" class="tbtn" id="authShow" aria-label="Show password">Show</button></div>
+      <input id="authCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code from the email" hidden>
+      <span class="namemsg" id="authMsg" role="status"></span>
+      <button type="button" class="primary" id="authGo">Create account</button>
+      <button type="button" class="linkbtn" id="authForgot" hidden>Forgot your password?</button>
+      <p class="authpriv"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
+      <button type="button" class="linkbtn" id="authBack" hidden>Back</button></div>
+  </div></div>
   <div class="screen" id="nameDlg" hidden style="z-index:30"><div class="sheet">
     <span class="lbl" id="nameLbl">Commander name</span>
     <h1 style="font-size:34px">Who's in <span>command?</span></h1>
@@ -491,12 +520,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <div class="setrow"><span id="setName">Name<small></small></span><button type="button" class="tbtn" id="setNameBtn">Change</button></div>
       <div class="setrow"><span id="setFac">Faction<small></small></span><button type="button" class="tbtn" id="setFacBtn">Change</button></div></div>
     <div class="setgrp"><span class="lbl">Account</span>
-      <div class="setrow" id="acctRow"><span id="acctSt">Offline<small>Your base is saved on this device</small></span><span style="display:flex;gap:6px;flex:none"><button type="button" class="tbtn" id="acctLink">Save with email</button><button type="button" class="tbtn" id="acctIn">Sign in</button><button type="button" class="tbtn" id="acctOut" hidden>Sign out</button></span></div>
-      <div class="acctform" id="acctForm" hidden><small id="acctHelp"></small>
-        <input id="acctEmail" type="email" autocomplete="email" spellcheck="false" maxlength="254" placeholder="you@example.com">
-        <input id="acctCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code from the email" hidden>
-        <div class="namemsg" id="acctMsg"></div>
-        <span style="display:flex;gap:6px"><button type="button" class="primary" id="acctGo" style="flex:1">Send code</button><button type="button" class="secondary" id="acctX">Cancel</button></span></div></div>
+      <div class="setrow" id="acctRow"><span id="acctSt">Offline<small>Your base is saved on this device</small></span><span style="display:flex;gap:6px;flex:none"><a class="tbtn" id="acctPriv" href="privacy.html" target="_blank" rel="noopener">Privacy</a><button type="button" class="tbtn" id="acctOut" hidden>Sign out</button></span></div></div>
     <div class="setgrp"><span class="lbl">Prototype testing</span>
       <label class="setrow"><span>World map<small>Attack! opens the map. Off: Attack! starts a quick raid</small></span><input type="checkbox" id="mapOnSet"></label>
       <label class="setrow"><span>Faction change any day<small>Normally only days 1 to 3 of each month, once a month</small></span><input type="checkbox" id="facAny"></label>
@@ -3605,7 +3629,7 @@ function xrFrame(dt){if(globeOn){globeFrame(dt);return;}
   scene.updateMatrixWorld();const pw=scene.localToWorld(PIV.clone()),hp=V().setFromMatrixPosition((rr.xr.isPresenting?rr.xr.getCamera(cam):cam).matrixWorld);
   const want=Math.atan2(hp.z-pw.z,-(hp.x-pw.x));uiYaw=uiYaw==null?want:lerpAngle(uiYaw,want,dt*2.5);
   xrUI.position.copy(pw);xrUI.rotation.y=uiYaw;xrUI.scale.setScalar(scene.scale.x);xrUI.updateMatrixWorld();
-  // the card row sits at the near edge of the board; lean in and it comes along, a little see-through so the board shows behind it
+  // the card row sits at the near edge of the board, shifted 3 units to the player's left (-z) so it does not cover the drop area; lean in and it comes along, a little see-through so the board shows behind it
   const dH=-xrUI.worldToLocal(hp.clone()).x,F=clamp(dH-8,1.5,14.8),see=mix(1,.55,clamp((14.8-F)/8,0,1));
   cardRow.position.set(-F,G+1.35,-3);btnRow.position.set(xrHud.position.x,G+1.45,xrHud.position.z);
   [cardRow,btnRow].forEach(r=>{r.lookAt(hp);r.children.forEach(m=>{m.material.opacity=see;});}); // each row turns as one panel to face the eyes, even from straight above
@@ -4106,11 +4130,13 @@ window.__tcDebug={get dbg(){return {bridgeG,ROAD,BRIDGE,MAPE,mapDecor,battleT,ti
 {const L=$('loading');L.classList.add('ready');setTimeout(()=>L.classList.add('out'),450);setTimeout(()=>{L.hidden=true;},1100);}
 $('rkBadge').onclick=()=>nameDlg(false);
 // the first screen: setting up a new commander, the base while you are still learning, then the world map
-if(!savedFac)facDlg(true);else if(!playerName)nameDlg(true);else{enterBase();setOnboarded();if(mapOn)openMap();} // a returning player (faction and name already chosen) always starts on the world map
+// runs once the player is signed in (see net.js): a returning player (faction and name already chosen) always starts on the world map
+function firstScreen(){if(!savedFac)facDlg(true);else if(!playerName)nameDlg(true);else{enterBase();setOnboarded();if(mapOn)openMap();}}
 
-/* ---------- online: a guest account made on first start, names and factions checked by the server, email-code sign-in and a cloud copy of the save.
-   Talks to Supabase with plain fetch (no third-party script on the page). Only the publishable key lives here: the database's own rules
-   (row level security, checked functions) decide what a player may read or change. Offline, or if the server is down, the game plays as before ---------- */
+/* ---------- online: every player signs in on first start (email and password, Google or Apple), names and factions are checked by the server,
+   and the save has a cloud copy. Talks to Supabase with plain fetch (no third-party script on the page). Only the publishable key lives here:
+   the database's own rules (row level security, checked functions) decide what a player may read or change. Passwords are never stored on
+   the device, only the sign-in tokens. A signed-in player who goes offline keeps playing on this device ---------- */
 var NET=(()=>{
   const LIVE='https://aijclbdleodaoypcwkkt.supabase.co',KEY='sb_publishable_R93RYgRRIzshBdyEGyF5qA_pF4iplw0';
   // a test server can stand in only while the page itself runs on this computer, so a link can never send players' sign-ins elsewhere
@@ -4118,37 +4144,36 @@ var NET=(()=>{
     if(q&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(h)&&/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(q))URL_=q;}catch(_){}
   const ls={get:k=>{try{return localStorage.getItem(k);}catch(_){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);}catch(_){}},del:k=>{try{localStorage.removeItem(k);}catch(_){}}};
   let ses=null;try{ses=JSON.parse(ls.get('tc.auth')||'null');}catch(_){}
-  const st={on:false,email:null,busy:false,err:''};
-  const keep=s=>{ses=s?{a:s.access_token,r:s.refresh_token,x:(s.expires_at||Math.floor(Date.now()/1e3)+(s.expires_in||3600)),id:s.user&&s.user.id,email:s.user&&s.user.email||null}:null;
-    if(ses){ls.set('tc.auth',JSON.stringify(ses));st.email=ses.email;}else ls.del('tc.auth');};
+  const st={on:false,email:null,via:null};
+  const keep=s=>{const u=s&&s.user||{};ses=s?{a:s.access_token,r:s.refresh_token,x:(s.expires_at||Math.floor(Date.now()/1e3)+(s.expires_in||3600)),id:u.id,email:u.email||null,via:(u.app_metadata&&u.app_metadata.provider)||'email'}:null;
+    if(ses){ls.set('tc.auth',JSON.stringify(ses));st.email=ses.email;st.via=ses.via;}else ls.del('tc.auth');};
   async function call(path,o={}){const h={apikey:KEY,'Content-Type':'application/json'};if(o.auth!==false&&ses)h.Authorization='Bearer '+ses.a;
     const r=await fetch(URL_+path,{method:o.method||'POST',headers:Object.assign(h,o.headers||{}),body:o.body===undefined?undefined:JSON.stringify(o.body),keepalive:!!o.keepalive});
     const t=await r.text();let j=null;try{j=t?JSON.parse(t):null;}catch(_){}
     if(!r.ok){const e=new Error((j&&(j.msg||j.message||j.error_description||j.error))||('HTTP '+r.status));e.status=r.status;e.code=j&&(j.error_code||j.code);throw e;}return j;}
-  // a session that works: refreshed when near its end, or a new guest account when there is none
-  async function ready(){if(ses&&ses.x-60>Date.now()/1e3)return true;
-    if(ses&&ses.r){try{keep(await call('/auth/v1/token?grant_type=refresh_token',{auth:false,body:{refresh_token:ses.r}}));return true;}
-      catch(e){if(e.status>=400&&e.status<500)keep(null);else return false;}}
-    try{keep(await call('/auth/v1/signup',{auth:false,body:{}}));return true;}catch(_){return false;}}
-  const rpc=async(f,a)=>{if(!await ready())throw new Error('offline');return call('/rest/v1/rpc/'+f,{body:a||{}});};
+  // 'ok' with a working session (refreshed when near its end), 'none' when nobody is signed in on this device, 'offline' when the server can't be reached
+  async function ready(){if(!ses)return 'none';if(ses.x-60>Date.now()/1e3)return 'ok';
+    try{keep(await call('/auth/v1/token?grant_type=refresh_token',{auth:false,body:{refresh_token:ses.r}}));return 'ok';}
+    catch(e){if(e.status>=400&&e.status<500){keep(null);return 'none';}return 'offline';}}
+  const rpc=async(f,a)=>{if(await ready()!=='ok')throw new Error('offline');return call('/rest/v1/rpc/'+f,{body:a||{}});};
 
   /* the cloud save: every tc.* setting of this device except the sign-in itself and test switches */
   const SKIP=new Set(['tc.auth','tc.localAt','tc.pushed','tc.perf','tc.unlockAll','tc.facAny','tc.base.bak']);
   const mine=k=>k&&k.startsWith('tc.')&&!SKIP.has(k);
   function snap(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(mine(k))o[k]=localStorage.getItem(k);}}catch(_){}return o;}
   // a short fingerprint of the save, to know whether it changed since it last went up
-const sig=o=>{const t=JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36)+'.'+t.length;};
+  const sig=o=>{const t=JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36)+'.'+t.length;};
   // a save from the server is checked before it touches this device: only tc.* text values, nothing oversized
   function valid(d){if(!d||typeof d!=='object'||d.v!==1||typeof d.at!=='number'||!d.ls||typeof d.ls!=='object')return false;
     let n=0;for(const k in d.ls){if(!mine(k)||typeof d.ls[k]!=='string')return false;n+=k.length+d.ls[k].length;}return n<95000;}
   function apply(d){try{const old=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(mine(k))old.push(k);}old.forEach(k=>localStorage.removeItem(k));}catch(_){}
     for(const k in d.ls)ls.set(k,d.ls[k]);ls.set('tc.localAt',String(d.at));ls.set('tc.pushed',sig(d.ls));}
   async function pull(){const r=await call('/rest/v1/saves?select=data&user_id=eq.'+encodeURIComponent(ses.id),{method:'GET'});return r&&r[0]?r[0].data:null;}
+  const up=(o,at,keepalive)=>call('/rest/v1/saves?on_conflict=user_id',{headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:{user_id:ses.id,data:{v:1,at,ls:o}},keepalive});
   // a copy without a base (storage wiped while the game is open, or a brand-new player) never replaces the one online
   async function push(force,keepalive){if(!st.on||!ses||!ls.get('tc.auth'))return;const o=snap(),s=sig(o);if(!o['tc.base']||(!force&&s===ls.get('tc.pushed')))return;
     const at=Date.now();ls.set('tc.localAt',String(at));
-    try{await call('/rest/v1/saves?on_conflict=user_id',{headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:{user_id:ses.id,data:{v:1,at,ls:o}},keepalive});ls.set('tc.pushed',s);}
-    catch(e){if(e.status===401&&await ready())try{await call('/rest/v1/saves?on_conflict=user_id',{headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:{user_id:ses.id,data:{v:1,at,ls:o}}});ls.set('tc.pushed',s);}catch(_){}}}
+    try{await up(o,at,keepalive);ls.set('tc.pushed',s);}catch(e){if(e.status===401&&await ready()==='ok')try{await up(o,at);ls.set('tc.pushed',s);}catch(_){}}}
   // newest wins: a newer copy from another device replaces this one (and the game restarts on it); otherwise this device's copy goes up
   async function sync(){const d=await pull();const local=+ls.get('tc.localAt')||0;
     if(d&&valid(d)&&d.at>local&&sig(d.ls)!==sig(snap())){apply(d);location.reload();return true;}
@@ -4162,51 +4187,122 @@ const sig=o=>{const t=JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));let
     if(p.faction&&p.faction!==savedFac&&FAC_NAME[p.faction]){ls.set('tc.fac',p.faction);if(savedFac)resetMap();savedFac=p.faction;setFaction(p.faction);}
     else if(!p.faction&&savedFac)await rpc('set_faction',{f:savedFac});}
 
-  // no server at start (offline, or it is down): the game plays on this device and tries again every minute
-  let timer=0;
-  async function start(){if(!await ready())return void setTimeout(start,60000);st.on=true;st.email=ses.email;
-    try{if(await sync())return;await profile();}catch(e){if(!e.status){st.on=false;return void setTimeout(start,60000);}console.warn('online:',e.message);}
-    if(timer)return;timer=setInterval(()=>push(false),30000);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)push(false,true);});}
+  let timer=0,later=0;
+  // signed in: bring the save up to date, then keep it there. Offline, the game plays on this device and tries again every minute
+  async function online(again){const r=await ready();if(r!=='ok'){st.on=false;if(r==='offline'){clearTimeout(later);later=setTimeout(online,60000);}return r;}
+    st.on=true;st.email=ses.email;st.via=ses.via;
+    // a session the server no longer accepts (signed out elsewhere, account removed) is refreshed once, else the sign-in screen shows
+    try{if(await sync())return 'reload';}catch(e){if(e.status===401&&!again){ses.x=0;return online(true);}if(!e.status){st.on=false;later=setTimeout(online,60000);return 'offline';}console.warn('online:',e.message);}
+    if(!timer){timer=setInterval(()=>push(false),30000);document.addEventListener('visibilitychange',()=>{if(document.hidden)push(false,true);});}
+    return 'ok';}
 
-  /* email codes: a guest adds an email to keep the base, or signs in to an account made on another device */
-  async function sendCode(email,link){st.err='';
-    if(link){if(!await ready())throw new Error('offline');await call('/auth/v1/user',{method:'PUT',body:{email}});}
-    else await call('/auth/v1/otp',{auth:false,body:{email,create_user:false}});}
-  async function verify(email,token,link){
-    const r=await call('/auth/v1/verify',{auth:link,body:{type:link?'email_change':'email',email,token}});
-    if(r&&r.access_token)keep(r);else if(link){ses.x=0;await ready();}
-    if(ses&&link&&!ses.email){ses.email=email;ls.set('tc.auth',JSON.stringify(ses));}st.email=ses&&ses.email;
-    if(!link){ls.del('tc.localAt');const d=await pull();if(d&&valid(d)){apply(d);location.reload();}else await push(true);}}
+  /* signing in */
+  // Google and Apple: the browser goes to the provider and comes back here with a one-time code, swapped for a session with a secret
+  // kept on this device (PKCE), so a code caught on the way is useless to anyone else
+  const b64u=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const here=()=>{const u=new URL(location.href);['code','error','error_code','error_description'].forEach(k=>u.searchParams.delete(k));u.hash='';return u.toString();};
+  async function oauth(provider){const v=b64u(crypto.getRandomValues(new Uint8Array(32)));
+    const ch=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
+    try{sessionStorage.setItem('tcPkce',v);}catch(_){}
+    location.assign(URL_+'/auth/v1/authorize?'+new URLSearchParams({provider,redirect_to:here(),code_challenge:ch,code_challenge_method:'s256'}));}
+  async function oauthReturn(){const q=new URLSearchParams(location.search),hq=new URLSearchParams(location.hash.slice(1));
+    const err=q.get('error_description')||hq.get('error_description'),code=q.get('code');if(!code&&!err)return null;
+    history.replaceState(null,'',here());let v=null;try{v=sessionStorage.getItem('tcPkce');sessionStorage.removeItem('tcPkce');}catch(_){}
+    if(err||!v)return 'That sign-in did not finish. Please try again.';
+    try{keep(await call('/auth/v1/token?grant_type=pkce',{auth:false,body:{auth_code:code,code_verifier:v}}));ls.del('tc.localAt');return null;}catch(_){return 'That sign-in did not finish. Please try again.';}}
+  // Google's own sign-in button: the sign-in happens on this page's address, so Google's screen names the game, not the database host.
+  // Google hands back a signed token, and the server checks its signature, this game's client id and a one-time number (nonce) made
+  // here, so a token caught on the way or made for another site is refused. Google's script loads only on the sign-in screen
+  const GID='400169612236-9hjlhqpahvuo2k91l3mvpntilges24dp.apps.googleusercontent.com';
+  let gsiP=null;
+  const gsi=()=>gsiP||(gsiP=new Promise((ok,no)=>{if(window.google&&google.accounts&&google.accounts.id)return ok();
+    const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+    s.onload=()=>window.google&&google.accounts&&google.accounts.id?ok():no(new Error('gsi'));s.onerror=()=>{gsiP=null;no(new Error('gsi'));};
+    setTimeout(()=>no(new Error('gsi timeout')),8000);document.head.appendChild(s);}));
+  async function googleButton(box,width,onIn,onErr){await gsi();const raw=b64u(crypto.getRandomValues(new Uint8Array(32)));
+    const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    google.accounts.id.initialize({client_id:GID,nonce:h,auto_select:false,cancel_on_tap_outside:true,itp_support:true,use_fedcm_for_button:true,
+      callback:async r=>{try{if(!r||typeof r.credential!=='string')throw new Error('no token');
+        keep(await call('/auth/v1/token?grant_type=id_token',{auth:false,body:{provider:'google',id_token:r.credential,nonce:raw}}));ls.del('tc.localAt');onIn();}
+        catch(e){onErr(e);googleButton(box,width,onIn,onErr).catch(()=>{});}}});
+    box.textContent='';google.accounts.id.renderButton(box,{type:'standard',theme:'outline',size:'large',text:'continue_with',shape:'rectangular',logo_alignment:'center',width});}
+  async function providers(){const s=await call('/auth/v1/settings',{method:'GET',auth:false});return s&&s.external||{};}
+  // email and password; new accounts confirm the email with a code first
+  async function signUp(email,password){const r=await call('/auth/v1/signup',{auth:false,body:{email,password}});if(r&&r.access_token){keep(r);return 'in';}return 'confirm';}
+  const signIn=async(email,password)=>keep(await call('/auth/v1/token?grant_type=password',{auth:false,body:{email,password}}));
+  const confirm=async(email,token)=>keep(await call('/auth/v1/verify',{auth:false,body:{type:'signup',email,token}}));
+  const resend=email=>call('/auth/v1/resend',{auth:false,body:{type:'signup',email}});
+  const forgot=email=>call('/auth/v1/recover',{auth:false,body:{email}});
+  async function reset(email,token,password){keep(await call('/auth/v1/verify',{auth:false,body:{type:'recovery',email,token}}));await call('/auth/v1/user',{method:'PUT',body:{password}});}
   async function signOut(){try{await call('/auth/v1/logout',{body:{}});}catch(_){}keep(null);st.on=false;
-    // this device keeps playing on a fresh guest account; the signed-out account's base stays safe online
+    // the base stays safe online; this device is cleared so the next person starts at the sign-in screen
     try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('tc.'))ks.push(k);}ks.forEach(k=>localStorage.removeItem(k));}catch(_){}location.reload();}
 
-  return {st,start,push,nameFree:n=>rpc('name_free',{n}),claimName:n=>rpc('claim_name',{n}),setFaction:f=>rpc('set_faction',{f}),sendCode,verify,signOut};
+  return {st,online,oauth,oauthReturn,providers,googleButton,signUp,signIn,confirm,resend,forgot,reset,signOut,push,
+    nameFree:n=>rpc('name_free',{n}),claimName:n=>rpc('claim_name',{n}),setFaction:f=>rpc('set_faction',{f})};
 })();
-// Settings → Account: the state of this device's account, and the email-code steps (text only, never as HTML)
-{let mode=null,step=0,mail='',coolUntil=0;
-  const f=$('acctForm'),em=$('acctEmail'),cd=$('acctCode'),go=$('acctGo'),msg=$('acctMsg'),say=(t,bad)=>{msg.textContent=t;msg.className='namemsg'+(t?bad?' bad':' good':'');xrDirty=true;};
+
+/* the sign-in screen: shown on first start and after signing out, before anything else. Messages are set as text, never as HTML */
+{const el=$('authDlg'),em=$('authEmail'),pw=$('authPw'),cd=$('authCode'),go=$('authGo'),msg=$('authMsg');
   const EMAIL=/^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,24}$/;
-  function acctSync(){const st=NET.st,t=$('acctSt');t.firstChild.textContent=!st.on?'Offline ':st.email?'Signed in ':'Guest account ';
-    t.querySelector('small').textContent=!st.on?'Your base is saved on this device. It goes online when the server can be reached':st.email?st.email+' · your base is saved online':'Saved online on this device only. Add an email to keep it if this device is lost';
-    $('acctLink').hidden=!st.on||!!st.email;$('acctIn').hidden=!st.on||!!st.email;$('acctOut').hidden=!st.on||!st.email;if(!st.on)f.hidden=true;}
-  function open(m){mode=m;step=0;f.hidden=false;em.hidden=false;em.disabled=false;cd.hidden=true;cd.value='';go.textContent='Send code';say('');
-    $('acctHelp').textContent=m==='link'?'We email you a code. Your base then stays with that email, on any device.':'Sign in with the email you saved your base with. This replaces the base on this device with that one.';
-    setTimeout(()=>em.focus(),50);}
-  const errText=e=>/rate|seconds|too many/i.test(e.message)?'Too many tries. Wait a minute and try again.':/already|exists|registered/i.test(e.message)?'That email already has a base. Use Sign in instead.':
-    /expired|invalid|token/i.test(e.message)?'That code is wrong or has expired.':/not.*found|signups not allowed/i.test(e.message)?'No base is saved with that email.':'Could not reach the server. Try again.';
-  async function next(){if(go.disabled)return;
-    if(step===0){mail=em.value.trim();if(!EMAIL.test(mail))return say('Enter a valid email address.',true);if(Date.now()<coolUntil)return say('Wait a minute before asking for another code.',true);
-      go.disabled=true;say('Sending…');try{await NET.sendCode(mail,mode==='link');coolUntil=Date.now()+60000;step=1;em.disabled=true;cd.hidden=false;go.textContent='Confirm';say('Code sent. Check your email (and spam).');setTimeout(()=>cd.focus(),50);}
-      catch(e){say(errText(e),true);}go.disabled=false;}
-    else{const c=cd.value.replace(/\D/g,'');if(c.length<6||c.length>10)return say('Enter the code from the email.',true);
-      go.disabled=true;say('Checking…');try{await NET.verify(mail,c,mode==='link');f.hidden=true;acctSync();prompt('Your base is saved with your email',3);}catch(e){say(errText(e),true);}go.disabled=false;}}
-  $('acctLink').onclick=()=>open('link');$('acctIn').onclick=()=>open('in');$('acctX').onclick=()=>{f.hidden=true;xrDirty=true;};go.onclick=next;
-  em.onkeydown=cd.onkeydown=e=>{if(e.key==='Enter')next();};
-  $('acctOut').onclick=()=>{if(confirm('Sign out? Your base stays saved with your email. This device starts a new guest base.'))NET.signOut();};
+  let mode='new',step='form',coolUntil=0,done=null;
+  const say=(t,bad)=>{msg.textContent=t||'';msg.className='namemsg'+(t?bad?' bad':' good':'');xrDirty=true;};
+  const errText=e=>{const m=e&&e.message||'';return !e||!e.status?'Could not reach the server. Check your connection and try again.':
+    /rate|too many|seconds/i.test(m)?'Too many tries. Wait a minute and try again.':/invalid login|credentials/i.test(m)?'Wrong email or password.':
+    /already|registered|exists/i.test(m)?'That email already has an account. Use Sign in.':/password/i.test(m)&&/weak|short|least|character/i.test(m)?'Choose a stronger password: 8 or more characters with letters and numbers.':
+    /expired|invalid|token|otp/i.test(m)?'That code is wrong or has expired.':'Something went wrong. Please try again.';};
+  function draw(){const form=step==='form',code=step==='confirm'||step==='reset';
+    $('authTabNew').setAttribute('aria-selected',String(mode==='new'));$('authTabIn').setAttribute('aria-selected',String(mode==='in'));
+    document.querySelector('#authDlg .authtabs').hidden=!form;$('authSso').hidden=!form;
+    em.disabled=!form&&step!=='forgot';pw.parentNode.hidden=!(form||step==='reset');cd.hidden=!code;
+    pw.autocomplete=mode==='in'&&form?'current-password':'new-password';pw.placeholder=step==='reset'?'New password (8+ characters)':mode==='in'?'Password':'Password (8+ characters)';
+    go.textContent=step==='confirm'?'Confirm email':step==='forgot'?'Email me a code':step==='reset'?'Set new password':mode==='new'?'Create account':'Sign in';
+    $('authForgot').hidden=!(form&&mode==='in');$('authBack').hidden=form;xrDirty=true;}
+  const setMode=m=>{mode=m;step='form';say('');draw();};
+  // a base already saved with this account wins over what this device has; with none online, this device's base goes up
+  async function finish(){el.hidden=true;pw.value='';cd.value='';try{localStorage.removeItem('tc.localAt');}catch(_){}const r=await NET.online();if(r==='reload')return;
+    try{if(NET.st.on)await NET.push(true);}catch(_){}if(done){const f=done;done=null;f();}}
+  async function next(){if(go.disabled)return;const mail=em.value.trim().toLowerCase(),pass=pw.value,code=cd.value.replace(/\D/g,'');
+    if(!EMAIL.test(mail))return say('Enter a valid email address.',true);
+    if((step==='form'||step==='reset')&&(pass.length<8||pass.length>72))return say('The password needs 8 or more characters.',true);
+    if((step==='reset'||(step==='form'&&mode==='new'))&&!(/[A-Za-z]/.test(pass)&&/[0-9]/.test(pass)))return say('Use both letters and numbers in the password.',true);
+    if((step==='confirm'||step==='reset')&&(code.length<6||code.length>10))return say('Enter the code from the email.',true);
+    if((step==='forgot'||(step==='form'&&mode==='new'))&&Date.now()<coolUntil)return say('Wait a minute before asking for another email.',true);
+    go.disabled=true;say('One moment…');
+    try{if(step==='form'&&mode==='new'){if(await NET.signUp(mail,pass)==='in')return finish();coolUntil=Date.now()+60000;step='confirm';say('We sent a code to your email. Check spam too.');}
+      else if(step==='form'){try{await NET.signIn(mail,pass);return finish();}
+        catch(e){if(!/not confirmed/i.test(e.message))throw e;await NET.resend(mail).catch(()=>{});coolUntil=Date.now()+60000;step='confirm';say('Confirm your email first: we sent you a new code.');}}
+      else if(step==='confirm'){await NET.confirm(mail,code);return finish();}
+      else if(step==='forgot'){await NET.forgot(mail);coolUntil=Date.now()+60000;step='reset';say('If that email has an account, a code is on its way.');}
+      else if(step==='reset'){await NET.reset(mail,code,pass);return finish();}}
+    catch(e){say(errText(e),true);}finally{go.disabled=false;draw();}}
+  $('authTabNew').onclick=()=>setMode('new');$('authTabIn').onclick=()=>setMode('in');go.onclick=next;
+  [em,pw,cd].forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')next();});
+  $('authForgot').onclick=()=>{step='forgot';say('');draw();};$('authBack').onclick=()=>setMode(mode);
+  $('authShow').onclick=()=>{const s=pw.type==='password';pw.type=s?'text':'password';$('authShow').textContent=s?'Hide':'Show';};
+  $('authGoogle').onclick=()=>NET.oauth('google').catch(()=>say('Could not start Google sign-in.',true));
+  $('authApple').onclick=()=>NET.oauth('apple').catch(()=>say('Could not start Apple sign-in.',true));
+  // first screen: back from Google/Apple, already signed in (online or not), or the sign-in screen
+  (async()=>{const oerr=await NET.oauthReturn(),r=await NET.online();
+    if(r==='reload')return;if(r==='ok'||r==='offline')return firstScreen();
+    done=firstScreen;el.hidden=false;setMode(ls0()?'in':'new');if(oerr)say(oerr,true);
+    try{const p=await NET.providers();$('authApple').hidden=!p.apple;$('authOr').hidden=!p.google&&!p.apple;
+      // Google's own button when its script loads; if it can't (blocked or slow), the plain button signs in the older way
+      if(p.google){const box=$('authGsi');box.hidden=false;
+        NET.googleButton(box,Math.min(400,Math.max(200,$('authSso').clientWidth||320)),()=>finish(),()=>say('Google sign-in did not finish. Please try again.',true))
+          .catch(()=>{box.hidden=true;$('authGoogle').hidden=false;});}}
+    catch(_){say('Could not reach the server. Check your connection, then try again.',true);}})();
+  // someone who played before accounts existed probably wants to create one; a cleared device most likely has one already
+  function ls0(){try{return !localStorage.getItem('tc.base')&&!!localStorage.getItem('tcSignedOut');}catch(_){return false;}}}
+
+// Settings → Account: who is signed in, and signing out
+{function acctSync(){const st=NET.st,t=$('acctSt');t.firstChild.textContent=st.on?'Signed in ':'Offline ';
+    const via=st.via==='google'?'Google':st.via==='apple'?'Apple':'email';
+    t.querySelector('small').textContent=st.on?(st.email||'Your account')+' · with '+via+' · your base is saved online':'Your base is saved on this device. It goes online when the server can be reached';
+    // signed in but offline still shows Sign out: the account is on this device even when the server can't be reached
+    let a=null;try{a=localStorage.getItem('tc.auth');}catch(_){}$('acctOut').hidden=!a;}
+  $('acctOut').onclick=()=>{if(confirm(NET.st.on?'Sign out? Your base stays saved online. This device goes back to the sign-in screen.':'You are offline. Changes made since the game was last online will be lost if you sign out now. Sign out anyway?')){try{localStorage.setItem('tcSignedOut','1');}catch(_){}NET.signOut();}};
   const _sync=syncSettings;syncSettings=function(){_sync();acctSync();};}
-NET.start();
 
 }
 setTimeout(()=>{try{main();}catch(err){document.getElementById('loadTxt').textContent='Could not start: '+err.message;console.error(err);}},60);

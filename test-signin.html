@@ -317,7 +317,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   #app:has(#coach:not([hidden])):has(#basePanel:not([hidden])) .prompt{top:calc(132px + env(safe-area-inset-top,0px))}}
 /* settings: a sheet of switches, opened from the bottom of the main menu */
 #authDlg .sheet{max-height:calc(100% - 24px);overflow:auto;gap:12px}
-.authsso{display:grid;gap:8px}#authGsi{display:flex;justify-content:center;min-height:44px;color-scheme:light}#authGsi[hidden]{display:none}.sso{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:12px;padding:12px;font:600 16px system-ui,sans-serif;cursor:pointer;border:1px solid transparent}
+.authsso{display:grid;gap:8px}.authpriv{margin:4px 0 0;text-align:center;font-size:12px}.authpriv a{color:inherit;opacity:.75}#acctPriv{text-decoration:none}
+#authGsi{display:flex;justify-content:center;min-height:44px;color-scheme:light}#authGsi[hidden]{display:none}.sso{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:12px;padding:12px;font:600 16px system-ui,sans-serif;cursor:pointer;border:1px solid transparent}
 .sso svg{width:20px;height:20px;flex:none}.sso.google{background:#fff;color:#1f1f1f;border-color:#747775}.sso.apple{background:#000;color:#fff;border-color:#000}
 .author{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.1em}.author::before,.author::after{content:"";flex:1;height:1px;background:var(--edge)}
 .authtabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.05)}.authtabs button{background:transparent;border:0;border-radius:9px;padding:9px;color:var(--muted);font-weight:600;cursor:pointer}.authtabs button[aria-selected="true"]{background:rgba(255,255,255,.12);color:var(--ink)}
@@ -463,6 +464,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <span class="namemsg" id="authMsg" role="status"></span>
       <button type="button" class="primary" id="authGo">Create account</button>
       <button type="button" class="linkbtn" id="authForgot" hidden>Forgot your password?</button>
+      <p class="authpriv"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
       <button type="button" class="linkbtn" id="authBack" hidden>Back</button></div>
   </div></div>
   <div class="screen" id="nameDlg" hidden style="z-index:30"><div class="sheet">
@@ -518,7 +520,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <div class="setrow"><span id="setName">Name<small></small></span><button type="button" class="tbtn" id="setNameBtn">Change</button></div>
       <div class="setrow"><span id="setFac">Faction<small></small></span><button type="button" class="tbtn" id="setFacBtn">Change</button></div></div>
     <div class="setgrp"><span class="lbl">Account</span>
-      <div class="setrow" id="acctRow"><span id="acctSt">Offline<small>Your base is saved on this device</small></span><span style="display:flex;gap:6px;flex:none"><button type="button" class="tbtn" id="acctOut" hidden>Sign out</button></span></div></div>
+      <div class="setrow" id="acctRow"><span id="acctSt">Offline<small>Your base is saved on this device</small></span><span style="display:flex;gap:6px;flex:none"><a class="tbtn" id="acctPriv" href="privacy.html" target="_blank" rel="noopener">Privacy</a><button type="button" class="tbtn" id="acctOut" hidden>Sign out</button></span></div></div>
     <div class="setgrp"><span class="lbl">Prototype testing</span>
       <label class="setrow"><span>World map<small>Attack! opens the map. Off: Attack! starts a quick raid</small></span><input type="checkbox" id="mapOnSet"></label>
       <label class="setrow"><span>Faction change any day<small>Normally only days 1 to 3 of each month, once a month</small></span><input type="checkbox" id="facAny"></label>
@@ -4305,8 +4307,9 @@ var NET=(()=>{
 {function acctSync(){const st=NET.st,t=$('acctSt');t.firstChild.textContent=st.on?'Signed in ':'Offline ';
     const via=st.via==='google'?'Google':st.via==='apple'?'Apple':'email';
     t.querySelector('small').textContent=st.on?(st.email||'Your account')+' · with '+via+' · your base is saved online':'Your base is saved on this device. It goes online when the server can be reached';
-    $('acctOut').hidden=!st.on;}
-  $('acctOut').onclick=()=>{if(confirm('Sign out? Your base stays saved online. This device goes back to the sign-in screen.')){try{localStorage.setItem('tcSignedOut','1');}catch(_){}NET.signOut();}};
+    // signed in but offline still shows Sign out: the account is on this device even when the server can't be reached
+    let a=null;try{a=localStorage.getItem('tc.auth');}catch(_){}$('acctOut').hidden=!a;}
+  $('acctOut').onclick=()=>{if(confirm(NET.st.on?'Sign out? Your base stays saved online. This device goes back to the sign-in screen.':'You are offline. Changes made since the game was last online will be lost if you sign out now. Sign out anyway?')){try{localStorage.setItem('tcSignedOut','1');}catch(_){}NET.signOut();}};
   const _sync=syncSettings;syncSettings=function(){_sync();acctSync();};}
 
 }
