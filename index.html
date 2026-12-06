@@ -3503,7 +3503,7 @@ function layoutRow(list,gap){const w=list.map(m=>m.geometry.parameters.width),to
   list.forEach((m,i)=>{m.position.set(x+w[i]/2,0,0);x+=w[i]+gap;});}
 // when: which game states show the button
 var xrTutPick=false; // the menu's Tutorials button swaps the row for the two tutorials and Back
-const xrBtns=[['My base','base',0,0,0,'menu ended'],['Tutorials','tuts',0,0,0,'menu'],['Attack!','full',0,0,0,'base'],['Full raid','full',0,0,0,'ended'],['Raid tutorial','tutorial',0,0,0,'tutpick'],['Base setup','coach',0,0,0,'tutpick'],['Back','back',0,0,0,'tutpick'],['Main menu','menu',0,0,0,'ended'],['Cancel raid','cancel',0,0,0,'battle']]
+const xrBtns=[['My base','base',0,0,0,'menu ended'],['Tutorials','tuts',0,0,0,'menu'],['Attack!','full',0,0,0,'base'],['Full raid','full',0,0,0,'ended'],['Raid tutorial','tutorial',0,0,0,'tutpick'],['Base setup','coach',0,0,0,'tutpick'],['Back','back',0,0,0,'tutpick'],['Main menu','menu',0,0,0,'ended'],['×1','speed',0,0,0,'battle'],['Cancel raid','cancel',0,0,0,'battle']]
   .map(([label,m,x,y,z,when])=>{const p=canvasPlane(when==='battle'?2.6:3.1,when==='battle'?.82:.98,380,120);btnRow.add(p);p.rotation.set(0,0,0);Object.assign(p.userData,{mode:m,label,when});return p;});
 // exit: the last button in the button row, on every screen while in mixed reality
 const xrExit=canvasPlane(3.9,.82,570,120);btnRow.add(xrExit);xrExit.rotation.set(0,0,0);
@@ -3561,9 +3561,9 @@ function drawXR(){if(!xrMode||!xrDirty)return;xrDirty=false;
     x.fillStyle=on?'#2a1e05':lock?'#888':'#efe9da';const nm=(c.per?c.per+'× ':'')+NAME(c.k);let fs=28;x.font=`700 ${fs}px sans-serif`;while(x.measureText(nm).width>232&&fs>16){fs-=2;x.font=`700 ${fs}px sans-serif`;}
     x.fillText(nm,12,142);x.font='600 34px sans-serif';x.fillText(levelLocked(c)?'Lv '+unlockLv(c.k):'×'+c.n,12,184);t.needsUpdate=true;});
   const xk=state==='menu'&&xrTutPick?'tutpick':state;
-  xrBtns.forEach(b=>{const u=b.userData;b.visible=u.when.split(' ').includes(xk)&&!(state==='base'&&((raidPick&&baseTab==='raid')||coach));if(!b.visible)return;
+  xrBtns.forEach(b=>{const u=b.userData;b.visible=u.when.split(' ').includes(xk)&&!(state==='base'&&((raidPick&&baseTab==='raid')||coach))&&!(u.mode==='speed'&&defendSim);if(!b.visible)return;
     if(state==='base'){drawAttackXR(u);return;}
-    const label=u.mode==='cancel'?(cancelArmed()?'Cancel?':'Cancel raid'):state==='ended'&&u.mode==='full'?(mapPending?'Back to map':mode==='tutorial'?'Full raid':'Raid again'):u.label,hot=u.mode==='full'||(u.mode==='cancel'&&cancelArmed());
+    const label=u.mode==='speed'?'Speed ×'+raidSpeed:u.mode==='cancel'?(cancelArmed()?'Cancel?':'Cancel raid'):state==='ended'&&u.mode==='full'?(mapPending?'Back to map':mode==='tutorial'?'Full raid':'Raid again'):u.label,hot=u.mode==='full'||(u.mode==='cancel'&&cancelArmed())||(u.mode==='speed'&&raidSpeed>1);
     const {ctx:x,t}=u;x.clearRect(0,0,380,120);x.fillStyle=hot?'rgba(255,210,122,.95)':'rgba(30,38,26,.92)';rrect(x,0,0,380,120,20);x.fill();
     x.fillStyle=hot?'#2a1e05':'#efe9da';x.font='700 42px sans-serif';x.textAlign='center';x.fillText(label,190,76);x.textAlign='left';t.needsUpdate=true;});
   layoutRow(xrCards.filter(m=>m.visible),.22);xrExit.visible=xrMode;layoutRow([...xrBtns,xrExit].filter(m=>m.visible),.4); // exit is the last button in the row
@@ -3644,7 +3644,7 @@ function xrFrame(dt){if(globeOn){globeFrame(dt);return;}
 function xrSelect(c){ctrlRay(c);if(xrExit.visible&&ray.intersectObject(xrExit,false).length){haptic();const ss=rr.xr.getSession&&rr.xr.getSession();if(ss)ss.end().catch(()=>{});return;}
   if(globeOn){globeSelect(c);return;}
   if(xrCoachSelect(c)||xrBaseSelect(c))return;ctrlRay(c);const ui=ray.intersectObjects([...xrCards,...xrBtns].filter(m=>m.visible),false)[0];
-  if(ui){const u=ui.object.userData;if(u.mode==='cancel'){if(state==='battle')cancelArmed()?cancelRaid():armCancel();return;}if(u.mode==='tuts'||u.mode==='back'){haptic();xrTutPick=u.mode==='tuts';xrDirty=true;return;}if(u.mode==='coach'){haptic();xrTutPick=false;coachStart();return;}xrTutPick=false;if(u.mode==='base'){haptic();enterBase();return;}if(u.mode==='menu'){haptic();goMenu();const ss=rr.xr.getSession&&rr.xr.getSession();if(ss)ss.end().catch(()=>{});}
+  if(ui){const u=ui.object.userData;if(u.mode==='speed'){if(state==='battle'){haptic();setRaidSpeed(raidSpeed>=4?1:raidSpeed*2);}return;}if(u.mode==='cancel'){if(state==='battle')cancelArmed()?cancelRaid():armCancel();return;}if(u.mode==='tuts'||u.mode==='back'){haptic();xrTutPick=u.mode==='tuts';xrDirty=true;return;}if(u.mode==='coach'){haptic();xrTutPick=false;coachStart();return;}xrTutPick=false;if(u.mode==='base'){haptic();enterBase();return;}if(u.mode==='menu'){haptic();goMenu();const ss=rr.xr.getSession&&rr.xr.getSession();if(ss)ss.end().catch(()=>{});}
     else if(u.mode==='full'&&state==='base'&&mapOn&&!mapTarget)openGlobe(); // Attack! opens the world map as a globe
     else if(u.mode==='full'&&state==='ended'&&mapPending){haptic();enterBase();openGlobe();} // after a raid picked on the map, back to the globe
     else if(u.mode){if(!AC)audioInit();soundOn=true;AC.resume();syncSnd();begin(state==='ended'&&u.mode==='full'?'full':u.mode);}else armCard(u.i);return;}
@@ -4044,7 +4044,7 @@ rr.setAnimationLoop((tm,xf)=>{const now=performance.now();if(document.hidden&&!x
   if(xrMode||state==='battle'||defendSim||now-lastInput<1500||++shadowAge>=12){rr.shadowMap.needsUpdate=true;shadowAge=0;}
   const dt=Math.min(.05,(now-last)/1000);last=now;perfTick(now);wallSync();
   const ts=xrMode&&armed!=null&&state==='battle'?.3:1; // precision aid: battle slows while aiming in the headset
-  const sp=state==='battle'&&!xrMode&&!defendSim?raidSpeed:1;
+  const sp=state==='battle'&&!defendSim?raidSpeed:1;
   if(defendSim)defendTick(dt);else for(let k=0;k<sp;k++)step(dt*ts);updSnow(dt);updWeather(dt);updPool(ADD,dt*ts*sp);updPool(SMK,dt*ts*sp);if(water.material.map)water.material.map.offset.y-=dt*.05;seaMap.offset.x+=dt*.015;flashLights.forEach(l=>l.intensity*=Math.pow(.0005,dt));
   hud();
   if(xrMode){xrFrame(dt);roomLightTick(xf);drawXR();rr.render(stage,cam);return;}
