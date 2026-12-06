@@ -299,6 +299,14 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   background:rgba(14,18,15,.86);border:1px solid rgba(255,210,122,.7);border-radius:12px;padding:8px 10px 8px 12px;color:#efe9da;font:500 13px/1.35 var(--f-body,system-ui);
   display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;box-shadow:0 6px 18px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
 #coach[hidden],#app:has(#basePanel[hidden]) #coach{display:none}
+#saveBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:35;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;
+  border-radius:12px;background:rgba(14,18,20,.88);border:1px solid rgba(255,210,122,.55);color:#f1ede2;font:600 14px/1.2 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35);white-space:nowrap}
+#saveBar span{margin-right:4px}
+#saveBar button{font:800 14px/1 system-ui,sans-serif;padding:9px 14px;border-radius:9px;cursor:pointer;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#f1ede2}
+#saveBar #saveOk{background:linear-gradient(#ffe08f,#f0b23c);color:#2a1e05;border-color:#fff}
+#saveBar #saveUndo[data-sure]{background:#8a2a20;border-color:#ffb0a0}
+#saveBar[hidden],#app.xr #saveBar,#app.raid #saveBar,#app:has(#basePanel[hidden]) #saveBar{display:none}
+@media (max-width:899px),(max-height:520px){#saveBar{top:calc(38px + env(safe-area-inset-top,0px));font-size:12px}#saveBar button{font-size:13px;padding:8px 12px}}
 #coach .cstep{font:700 10px var(--f-mono,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--gold,#ffd27a);width:100%}
 #coach #coachText{flex:1 1 200px}
 #coach #coachSkip{margin-left:auto;background:none;border:1px solid rgba(255,255,255,.3);color:#efe9da;border-radius:999px;font:600 11px var(--f-mono,monospace);padding:3px 9px;cursor:pointer}
@@ -412,6 +420,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <div class="prompt" id="prompt" hidden></div>
   <button type="button" id="mapBtn" hidden aria-label="World map"><span aria-hidden="true">🌐</span><small>Map</small></button>
   <button type="button" id="attackBtn" hidden><span class="atkIc" id="atkIc"></span><span class="atkTx"><b>Attack!</b><small id="attackSub"></small></span></button>
+  <div id="saveBar" hidden role="status" aria-live="polite"><span>Unsaved changes</span><button type="button" id="saveUndo">Undo</button><button type="button" id="saveOk">Save</button></div>
   <div id="coach" hidden role="status" aria-live="polite"><span class="cstep" id="coachStep"></span><span id="coachText"></span><button type="button" id="coachSkip">Skip</button></div>
   <div class="tray" id="tray"></div>
   <div class="bpanel" id="basePanel" hidden></div>
@@ -1391,6 +1400,20 @@ function loadBase(){let b=null;try{b=JSON.parse(localStorage.getItem('tc.base'))
 let BASE=null;
 function saveBase(){landSoon();try{localStorage.setItem('tc.base',JSON.stringify(BASE));}catch(_){}}
 const baseHq=()=>BASE.blds.find(b=>b.k==='hq').lv;
+/* ---------- unsaved changes: moving, placing, building and upgrading show Save / Undo until the player picks one ----------
+   BASE.ck keeps the saved layout (every building except rocks and intel cases) and what was paid since (p), so Undo puts both back */
+const ckOf=o=>{const q={};['k','s','lv','x','z','y','to','until','fresh','stash'].forEach(f=>{if(o[f]!=null)q[f]=o[f];});return q;};
+const ckList=()=>BASE.blds.filter(o=>!BK[o.k].obs).map(ckOf);
+const ckSig=l=>JSON.stringify(l.map(o=>[o.k,o.s,o.lv,o.x,o.z,o.y||0,o.to||0,o.stash?1:0].join()).sort());
+function ckCommit(){BASE.ck={b:ckList(),p:{}};}
+function ckPay(c){pay(c);if(BASE.ck)RES.forEach(r=>{if(c[r])BASE.ck.p[r]=(BASE.ck.p[r]||0)+c[r];});}
+const unsaved=()=>!!(BASE&&BASE.ck)&&ckSig(BASE.ck.b)!==ckSig(ckList());
+function ckSave(){ckCommit();saveBase();ckBar();haptic();prompt('Base saved.',2);}
+function ckUndo(){const ck=BASE.ck;if(!ck)return;const h0=baseHq(),cur=BASE.blds;
+  const back=ck.b.map(q=>{const o=Object.assign({},q),was=cur.find(c=>c.k===q.k&&c.s===q.s);if(was&&was.boost)o.boost=was.boost;return o;}),h=back.find(o=>o.k==='hq').lv;
+  BASE.blds=[...back,...cur.filter(o=>BK[o.k].obs&&fits(o.k,o.x,o.z,back,h,o))];refund(ck.p);ckCommit();saveBase();
+  sel=null;placing=null;rowO=null;moving=false;if(selRing)selRing.visible=false;if(h!==h0)syncHq();refreshBase(true);baseHud();prompt('Changes undone. What they cost is back.',2.5);}
+function ckBar(){const b=$('saveBar');if(!b)return;const on=state==='base'&&!coach&&!xrMode&&unsaved();if(b.hidden===!on)return;b.hidden=!on;if(!on){const u=$('saveUndo');u.textContent='Undo';delete u.dataset.sure;}}
 const capOf=r=>{if(r==='i')return Infinity;let c=5000*baseHq();BASE.blds.forEach(b=>{if(BK[b.k].store===r&&!b.fresh)c+=capFor(r,b.lv);});return c;};
 const busy=()=>BASE.blds.filter(b=>b.until).length;
 /* ---------- intel: the premium currency ----------
@@ -1659,11 +1682,11 @@ function doAct(id){const hq=baseHq(),o=sel&&sel.o,A=cardActs().find(a=>a.id===id
   if(id==='move'){moving=!moving;if(moving)prompt(rowO?'Tap the ground where the row goes, or drag one of its blocks.':'Tap the ground where it goes, or drag it.',3);renderBasePanel();return;}
   if(id==='row'&&o){rowO=rowOf(o);moving=false;if(selRing)selRing.visible=false;prompt(`${rowO.length} blocks selected. Drag any of them to move the row.`,2.5);renderBasePanel();return;}
   if(id==='up'&&o)return startUpgrade(o);
-  if(id==='skip'&&o&&o.until){if(spend(skipCost((o.until-Date.now())/1000))){o.until=1;baseTick(1);}return;}
+  if(id==='skip'&&o&&o.until){const n=skipCost((o.until-Date.now())/1000);if(spend(n)){if(BASE.ck)BASE.ck.p.i=(BASE.ck.p.i||0)+n;o.until=1;baseTick(1);}return;}
   if(id==='boost'&&o){if(spend(boostCost(o))){o.boost=Date.now()+86400000;saveBase();renderBasePanel();prompt(`${BK[o.k].name} makes twice as much for a day.`,2.5);}return;}
   if(id==='train'||id==='research'){baseTab=id==='train'?'army':'research';sheet(true);renderBasePanel();return;}
-  if(id==='wallup'&&o){pay(wallUpCost(o));o.lv=(o.lv||1)+1;saveBase();refreshBase(true);prompt(`Upgraded to ${WALL_N[o.lv-1].toLowerCase()}.`,2);return;}
-  if(id==='rowup'){let n=0;rowO.forEach(q=>{const c=wallUpCost(q);if((q.lv||1)<maxLv('barrier',hq)&&canPay(c)){pay(c);q.lv=(q.lv||1)+1;n++;}});saveBase();refreshBase(true);prompt(`${n} block${n>1?'s':''} upgraded.`,2);return;}
+  if(id==='wallup'&&o){ckPay(wallUpCost(o));o.lv=(o.lv||1)+1;saveBase();refreshBase(true);prompt(`Upgraded to ${WALL_N[o.lv-1].toLowerCase()}.`,2);return;}
+  if(id==='rowup'){let n=0;rowO.forEach(q=>{const c=wallUpCost(q);if((q.lv||1)<maxLv('barrier',hq)&&canPay(c)){ckPay(c);q.lv=(q.lv||1)+1;n++;}});saveBase();refreshBase(true);prompt(`${n} block${n>1?'s':''} upgraded.`,2);return;}
   if(id==='rot'&&o){o.y=Math.abs((o.y||0)-Math.PI/2)<.1?0:Math.PI/2;saveBase();refreshBase(true);return;}
   if(id==='rowrot')return rotateRow();
   if(id==='del'&&o){BASE.blds=BASE.blds.filter(q=>q!==o);sel=null;saveBase();refreshBase(true);return;}
@@ -1733,7 +1756,7 @@ const costTxt=c=>RES.filter(r=>c[r]).map(r=>`<span class="cost"><i class="dot ${
 const canPay=c=>RES.every(r=>BASE.res[r]>=(c[r]||0));
 function pay(c){RES.forEach(r=>BASE.res[r]-=(c[r]||0));}
 function refund(c){RES.forEach(r=>BASE.res[r]=Math.min(capOf(r),BASE.res[r]+(c[r]||0)));}
-function startUpgrade(o){const to=o.lv+1,c=costOf(o.k,to);if(to>maxLv(o.k,baseHq())||!canPay(c)||busy()>=builders())return;pay(c);o.to=to;o.until=Date.now()+timeOf(o.k,to)*1000;saveBase();refreshBase();}
+function startUpgrade(o){const to=o.lv+1,c=costOf(o.k,to);if(to>maxLv(o.k,baseHq())||!canPay(c)||busy()>=builders())return;ckPay(c);o.to=to;o.until=Date.now()+timeOf(o.k,to)*1000;saveBase();refreshBase();}
 // new buildings take a builder and time; barriers and obstacles are placed at once, then dragged where you want them
 // barriers and obstacles: choose one, then tap the map where it goes (press and drag to lay a line of barriers)
 /* base training: walks a new commander through placing the HQ, a defense, storage and a barrier line, moving things, and the automatic layout */
@@ -1747,7 +1770,7 @@ const COACH=[
 const coachText=c=>c.t(verb(),Verb(),xrMode);
 let coach=null;
 function coachStart(){if(state!=='base')enterBase();showDaily(false);coach={i:-1,n:0};coachGo(0);}
-function coachEnd(done){coach=null;BASE.coachDone=1;saveBase();$('coach').hidden=true;renderBasePanel();if(BASE.login&&BASE.login.got!==BASE.login.last)setTimeout(()=>{if(state==='base'&&!coach)showDaily(true);},done?4200:600);if(done)prompt(`Base setup done. When you are ready, ${verb()} Attack!`,4);}
+function coachEnd(done){coach=null;BASE.coachDone=1;ckCommit();saveBase();$('coach').hidden=true;renderBasePanel();if(BASE.login&&BASE.login.got!==BASE.login.last)setTimeout(()=>{if(state==='base'&&!coach)showDaily(true);},done?4200:600);if(done)prompt(`Base setup done. When you are ready, ${verb()} Attack!`,4);}
 function coachGo(i){for(;i<COACH.length;i++){const c=COACH[i];if(c.k&&!stashLeft(c.k))continue;if(c.id==='rest'&&!BASE.blds.some(o=>o.stash))continue;break;}
   if(i>=COACH.length)return coachEnd(true);coach.i=i;coach.n=0;prompt('',0);const c=COACH[i];
   $('coachStep').textContent=`Base setup · step ${i+1} of ${COACH.length}`;$('coachText').textContent=coachText(c);$('coach').hidden=false;
@@ -1773,21 +1796,21 @@ function placeAt(k,x,z,quiet){const h=baseHq(),have=BASE.blds.filter(b=>b.k===k)
   if(!canPay(c)){placing=null;renderBasePanel();if(!quiet)prompt('Not enough resources.',2);return null;}
   const o={k,s:have,lv:1,x,z};if(k==='barrier'){const sn=snapWall(x,z,BASE.blds,null,h);o.x=sn.x;o.z=sn.z;o.y=sn.y;}else{o.x=Math.round(x*4)/4;o.z=Math.round(z*4)/4;}
   if(!fits(k,o.x,o.z,BASE.blds,h)){if(!quiet)prompt('No room there.',1.5);return null;}
-  pay(c);BASE.blds.push(o);return addPlaced(o);}
+  ckPay(c);BASE.blds.push(o);return addPlaced(o);}
 // lay the next block of a line: one block on from the last, along the way the pointer went
 function placeNext(last,x,z){const dx=x-last.x,dz=z-last.z;if(Math.max(Math.abs(dx),Math.abs(dz))<BLOCK*.8)return null;
   const v=Math.abs(dz)>Math.abs(dx),nx=v?last.x:last.x+(dx<0?-1:1)*BLOCK,nz=v?last.z+(dz<0?-1:1)*BLOCK:last.z,h=baseHq(),have=BASE.blds.filter(b=>b.k==='barrier').length,c=costOf('barrier',1);
   const st=BASE.blds.find(b=>b.k==='barrier'&&b.stash);if(!st&&(have>=LIMIT.barrier(h)||!canPay(c))){placing=null;return null;}
   const o={k:'barrier',s:have,lv:1,x:Math.round(nx*1000)/1000,z:Math.round(nz*1000)/1000,y:v?Math.PI/2:0};if(!fits('barrier',o.x,o.z,BASE.blds,h))return null;
   if(st){st.x=o.x;st.z=o.z;st.y=o.y;unstash(st);return addPlaced(st);}
-  pay(c);BASE.blds.push(o);return addPlaced(o);}
+  ckPay(c);BASE.blds.push(o);return addPlaced(o);}
 // show a newly placed item without rebuilding the base, and turn its neighbors to line up
 function addPlaced(o){const h=baseHq();if(o.k==='barrier')settleWalls(o,BASE.blds);const e={o,g:placeItem(o.k,o.x,o.z,false,h,o.y||0,o.lv),r:BK[o.k].r};ents.push(e);
   if(o.k==='barrier')wallNb(o,BASE.blds).forEach(q=>{const qe=ents.find(t=>t.o===q);if(qe)qe.g.rotation.y=q.y||0;});haptic();return o;}
 function startBuild(k,n){const h=baseHq(),d=BK[k];if(d.item&&(n||1)===1)return setPlacing(k);let placed=0;for(let j=0;j<(n||1);j++){const have=BASE.blds.filter(b=>b.k===k).length,c=costOf(k,1);
     if(!canPay(c)||have>=LIMIT[k](h)||(!d.item&&busy()>=builders()))break;
     const o=d.item?{k,s:have,lv:1}:{k,s:have,lv:1,to:1,fresh:true,until:Date.now()+timeOf(k,1)*1000},[ax,az]=anchorOf(k,have,h),sp=spotNear(k,ax,az,BASE.blds,h,o);
-    if(!sp){prompt('No room left. Drag some things around first.',3);break;}pay(c);o.x=sp[0];o.z=sp[1];BASE.blds.push(o);placed++;}
+    if(!sp){prompt('No room left. Drag some things around first.',3);break;}ckPay(c);o.x=sp[0];o.z=sp[1];BASE.blds.push(o);placed++;}
   if(placed){saveBase();refreshBase(true);const last=BASE.blds[BASE.blds.length-1],e=ents.find(e=>e.o===last);if(e){sel=e;ringOn(e);renderBasePanel();}prompt(d.item?'Placed. Drag it where you want it.':'Construction started.',2.5);}}
 function refreshBase(rebuild){if(state!=='base')return;if(rebuild){const ko=sel&&sel.o;enterBase(true);if(ko){const e=ents.find(e=>e.o===ko);if(e){sel=e;ringOn(e);}}renderBasePanel();}else{ents.forEach(e=>e.b&&drawLabel(e.b));renderBasePanel();baseHud();}}
 function syncHq(){PLAYER_HQ=baseHq();try{localStorage.setItem('tc.hq',String(PLAYER_HQ));}catch(_){}renderBadge();refreshCards();xrDirty=true;}
@@ -1824,7 +1847,7 @@ function initDrag(){const groundAt=e=>{const r=canvasEl.getBoundingClientRect(),
 function baseTick(dt){baseAcc+=dt;if(baseAcc<.25)return;baseAcc=0;const now=Date.now();let changed=false,hqUp=false,msg='';
   // storages produce over time, up to what they hold
   const hrs=(now-BASE.prodT)/3600000;if(hrs>.0005){BASE.blds.forEach(o=>{const st=BK[o.k].store;if(st&&!o.fresh)BASE.res[st]=Math.max(BASE.res[st],Math.min(capOf(st),BASE.res[st]+PROD[st]*o.lv*hrs*(o.boost>now?2:1)));});BASE.prodT=now;}
-  BASE.blds.forEach(o=>{if(o.until&&now>=o.until){o.lv=o.to;if(o.k==='hq')hqUp=true;delete o.until;delete o.to;delete o.fresh;changed=true;msg='Construction complete.';}});
+  BASE.blds.forEach(o=>{if(o.until&&now>=o.until){const q=BASE.ck&&BASE.ck.b.find(q=>q.k===o.k&&q.s===o.s&&q.to===o.to);if(q){q.lv=q.to;delete q.to;delete q.until;delete q.fresh;}o.lv=o.to;if(o.k==='hq')hqUp=true;delete o.until;delete o.to;delete o.fresh;changed=true;msg='Construction complete.';}});
   // one training queue: each unit starts when the one before it is done
   while(BASE.queue.length){const q=BASE.queue[0];if(!q.until)q.until=now+TR[q.k].t*1000;if(now<q.until)break;BASE.army[q.k]=(BASE.army[q.k]||0)+1;BASE.queue.shift();
     if(BASE.queue[0])BASE.queue[0].until=q.until+TR[BASE.queue[0].k].t*1000;changed=true;msg=msg||'Training complete.';}
@@ -1835,7 +1858,7 @@ function baseTick(dt){baseAcc+=dt;if(baseAcc<.25)return;baseAcc=0;const now=Date
   else if(state==='base'){ents.forEach(e=>e.b&&drawLabel(e.b));baseHud();if(busy()||BASE.queue.length||BASE.research)renderBasePanel();}}
 function setHqTest(h){h=clamp(h,1,HQ_MAX);const hq=BASE.blds.find(b=>b.k==='hq');hq.lv=h;delete hq.until;delete hq.to;const n={};
   BASE.blds=BASE.blds.filter(o=>{n[o.k]=(n[o.k]||0)+1;return n[o.k]<=LIMIT[o.k](h);});BASE.blds.forEach(o=>{const m=maxLv(o.k,h);if(o.lv>m)o.lv=m;if(o.to>m){delete o.to;delete o.until;delete o.fresh;}});
-  BASE.blds.forEach(o=>{if(!fits(o.k,o.x,o.z,BASE.blds,h,o)){delete o.x;delete o.z;}});autoPlace(BASE.blds,h);saveBase();syncHq();refreshBase(true);}
+  BASE.blds.forEach(o=>{if(!fits(o.k,o.x,o.z,BASE.blds,h,o)){delete o.x;delete o.z;}});autoPlace(BASE.blds,h);ckCommit();saveBase();syncHq();refreshBase(true);}
 
 /* ---------- being attacked: 20% at most, then a shield ---------- */
 function defenseScore(blds,h){let s=0;blds.forEach(o=>{const d=BK[o.k];if(d.def||o.k==='hangar'||o.k==='comms')s+=o.lv;else if(o.k==='barrier')s+=.05*(o.lv||1);else if(d.item)s+={wire:.3,trench:.6,teeth:.5,mine:.3}[o.k]||0;});return s;}
@@ -1907,7 +1930,7 @@ function renderBasePanel(){const el=$('basePanel');if(!el||state!=='base')return
   if(baseTab==='raid'&&raidPick)h+=`<div class="row"><button type="button" class="act" data-act="raidgo" ${pickCount()?'':'disabled'}>Attack · ${pickCount()} unit${pickCount()===1?'':'s'}</button><button type="button" class="tbtn" data-act="raidback">Back</button></div>`+panelRaid();else if(baseTab==='base')h+=panelBase(hq,free);else if(baseTab==='army')h+=panelArmy();else if(baseTab==='research')h+=panelResearch();else if(baseTab==='intel')h+=panelIntel();else h+=panelReports();
   if(!(baseTab==='raid'&&raidPick))h+=`<div class="row"><button type="button" class="tbtn" data-act="menu">Back to menu</button></div>`;
   // redrawn a few times a second while timers run: only touch the page when something changed, so a button is not replaced mid-tap
-  el.classList.toggle('pickArmy',baseTab==='raid'&&!!raidPick);$('attackBtn').hidden=!!(raidPick&&baseTab==='raid')||!!coach||!!sel;$('attackSub').textContent=attackSub();atkPaint();if(el._html!==h){el.innerHTML=h;el._html=h;fitPeek(el);}coachMark(el);phoneLabels();renderCard();drawRow();}
+  el.classList.toggle('pickArmy',baseTab==='raid'&&!!raidPick);$('attackBtn').hidden=!!(raidPick&&baseTab==='raid')||!!coach||!!sel;$('attackSub').textContent=attackSub();atkPaint();if(el._html!==h){el.innerHTML=h;el._html=h;fitPeek(el);}coachMark(el);phoneLabels();renderCard();drawRow();ckBar();}
 // on a phone the base stays uncluttered: level tags show only on the selected building and on ones being built or upgraded
 const isPhone=()=>!xrMode&&matchMedia('(max-width:899px)').matches;
 function phoneLabels(){const ph=isPhone();ents.forEach(e=>{const L=e.b&&e.b.label;if(L)L.s.visible=!ph||e===sel||!!(e.o&&e.o.until);});}
@@ -2017,7 +2040,7 @@ function initBase(){const el=$('basePanel');makeResIcons();sheet(false);
     if(a==='maxres'){const top=ownLv('intel')||baseHq();ARMY_ORDER.forEach(k=>BASE.tech[k]=Math.max(techOf(k),top));BASE.research=null;saveBase();renderBasePanel();prompt('All research at level '+top+' (test).',2);return;}
     if(a==='remove'&&sel){BASE.blds=BASE.blds.filter(o=>o!==sel.o);sel=null;saveBase();refreshBase(true);return;}
     if(a==='maxall'){const h=baseHq();[...BUILD_ORDER,...ITEM_ORDER].forEach(k=>{for(let s2=BASE.blds.filter(o=>o.k===k).length;s2<LIMIT[k](h);s2++)BASE.blds.push({k,s:s2,lv:maxLv(k,h)});});
-      BASE.blds.forEach(o=>{o.lv=o.k==='hq'?h:maxLv(o.k,h);delete o.until;delete o.to;delete o.fresh;});autoPlace(BASE.blds,h);saveBase();refreshBase(true);return;}
+      BASE.blds.forEach(o=>{o.lv=o.k==='hq'?h:maxLv(o.k,h);delete o.until;delete o.to;delete o.fresh;});autoPlace(BASE.blds,h);ckCommit();saveBase();refreshBase(true);return;}
     if(a==='autolay'){BASE.blds.forEach(o=>{delete o.stash;});placing=null;autoPlace(BASE.blds,baseHq());saveBase();refreshBase(true);if(coach)coachEv('auto');else prompt('Everything is placed. Tap something, then drag it to move it.',3);return;}
     if(a==='layout'){BASE.blds.forEach(o=>{delete o.x;delete o.z;delete o.y;delete o.stash;});autoPlace(BASE.blds,baseHq());saveBase();refreshBase(true);return;}
     if(a==='up'&&sel)startUpgrade(sel.o);else if(a==='finish'&&sel){sel.o.until=1;baseTick(1);}
@@ -2027,7 +2050,7 @@ function initBase(){const el=$('basePanel');makeResIcons();sheet(false);
     else if(a==='noshield'){BASE.shield=0;saveBase();renderBasePanel();baseHud();}
     else if(a==='rich'){RES.forEach(r=>BASE.res[r]+=r==='i'?10000:100000);saveBase();refreshBase();}
     else if(a==='hqup')setHqTest(baseHq()+1);else if(a==='hqdown')setHqTest(baseHq()-1);
-    else if(a==='reset'){coach=null;$('coach').hidden=true;BASE=defaultBase();saveBase();syncHq();refreshBase(true);}
+    else if(a==='reset'){coach=null;$('coach').hidden=true;BASE=defaultBase();ckCommit();saveBase();syncHq();refreshBase(true);}
     else if(a==='wx'){nextWx=WX_ORDER[(WX_ORDER.indexOf(nextWx)+1)%WX_ORDER.length];renderBasePanel();}
     else if(a==='raid'){begin('full');}
     else if(a==='pickall'||a==='picknone'){ARMY_ORDER.forEach(k=>raidPick[k]=a==='pickall'?BASE.army[k]||0:0);renderBasePanel();}
@@ -2036,7 +2059,9 @@ function initBase(){const el=$('basePanel');makeResIcons();sheet(false);
   $('card').onclick=e=>{const t=e.target.closest('button');if(t)doAct(t.dataset.c);};
   $('daily').onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.act==='claimday')claimLogin();else if(t.dataset.act==='later')showDaily(false);};
   addEventListener('resize',placeCard);
-  $('goBase').onclick=()=>enterBase();$('coachSkip').onclick=()=>coachEnd(false);$('endBase').onclick=()=>enterBase();initDrag();initAttack();}
+  $('goBase').onclick=()=>enterBase();$('coachSkip').onclick=()=>coachEnd(false);$('saveOk').onclick=()=>ckSave();
+  // Undo asks for a second tap, so one stray tap can't throw away a layout
+  $('saveUndo').onclick=()=>{const u=$('saveUndo');if(!u.dataset.sure){u.dataset.sure=1;u.textContent='Undo all?';clearTimeout(u._t);u._t=setTimeout(()=>{delete u.dataset.sure;u.textContent='Undo';},3000);return;}clearTimeout(u._t);delete u.dataset.sure;u.textContent='Undo';ckUndo();};$('endBase').onclick=()=>enterBase();initDrag();initAttack();}
 // a raid's cards are the army you trained
 function armyCards(){raidArmy={};ARMY_ORDER.forEach(k=>{const have=BASE.army[k]||0;raidArmy[k]=raidPick&&raidPick[k]!=null?Math.min(raidPick[k],have):have;});raidPick=null;
   return ARMY_ORDER.filter(k=>raidArmy[k]>0).map(k=>({k,n:raidArmy[k],per:k==='rifle'?3:undefined}));}
@@ -2321,7 +2346,7 @@ function setMapSize(e){if(!mapDecor)initMapDecor();if(e===MAPE&&tableG)return;MA
   buildTable(e);buildExtraScatter(e);
   Object.assign(sun.shadow.camera,{left:-16-e,right:16+e,top:15+e,bottom:-15-e});sun.shadow.camera.updateProjectionMatrix();
   orb.maxR=48+e*3;if(typeof mapSync==='function')mapSync();}
-BASE=loadBase();
+BASE=loadBase();if(!BASE.ck)ckCommit();
 
 /* ================= raid game ================= */
 warm=false;
@@ -3931,7 +3956,7 @@ $('tutRaid').onclick=()=>{openTuts(false);begin('tutorial');};$('tutBase').oncli
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('tuts').hidden)openTuts(false);});
 $('endNext').onclick=()=>{if(mapPending){enterBase();openMap();return;}begin(mode==='tutorial'?'full':'full');};$('endMenu').onclick=goMenu;
 // test profiles: General Lv 22 (level 200) on an HQ 15 base, or back to a fresh Recruit. Also reachable with ?rank=general in the address
-function setProfile(general){serviceXp=general?XP_MAX:0;saveXp();BASE=general?maxedBase(HQ_MAX):defaultBase();saveBase();syncHq();}
+function setProfile(general){serviceXp=general?XP_MAX:0;saveXp();BASE=general?maxedBase(HQ_MAX):defaultBase();ckCommit();saveBase();syncHq();}
 $('mkGeneral').onclick=()=>setProfile(true);$('mkReset').onclick=()=>setProfile(false);
 try{const q=new URLSearchParams(location.search).get('rank');if(q==='general')setProfile(true);else if(q==='recruit')setProfile(false);}catch(_){}
 $('unlockAll').checked=unlockAll;$('unlockAll').onchange=e=>{unlockAll=e.target.checked;try{localStorage.setItem('tc.unlockAll',unlockAll?'1':'0');}catch(_){}};
