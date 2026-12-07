@@ -1385,6 +1385,12 @@ function maxedBase(h){const b={res:{g:500000,f:500000,m:500000,i:50000},army:{ri
 function loadBase(){let b=null;try{b=JSON.parse(localStorage.getItem('tc.base'));}catch(_){}
   if(!(b&&Array.isArray(b.blds)&&b.res))return defaultBase();
   b.blds=b.blds.filter(o=>o&&BK[o.k]);if(!b.blds.some(o=>o.k==='hq'))return defaultBase();
+  // a save can come from the server, so anything shown on screen is forced to a plain number or plain text first
+  const num=(o,fs)=>fs.forEach(f=>{if(o[f]!=null)o[f]=Number.isFinite(+o[f])?+o[f]:0;});
+  b.blds.forEach(o=>num(o,['s','lv','x','z','y','to','until','boost']));if(typeof b.res!=='object')b.res={};num(b.res,['g','f','m','i']);RES.forEach(r=>{b.res[r]=b.res[r]||0;});
+  b.log=(Array.isArray(b.log)?b.log:[]).filter(l=>l&&typeof l==='object').slice(0,10);
+  b.log.forEach(l=>{l.by=String(l.by||'').replace(/[^A-Za-z0-9 .'-]/g,'').slice(0,24);num(l,['t','hq','myHq','pct','sh','seed']);l.stars=Math.max(0,Math.min(3,Math.round(+l.stars||0)));
+    const lo={};if(l.lost&&typeof l.lost==='object')RES.forEach(r=>{lo[r]=+l.lost[r]||0;});l.lost=lo;if(l.plan&&!Array.isArray(l.plan))delete l.plan;if(l.snap&&!Array.isArray(l.snap)){delete l.snap;delete l.plan;}if(l.snap)l.snap=l.snap.filter(o=>o&&BK[o.k]);});
   // older saves: add what is new since they were written
   b.res.i=b.res.i||0;b.army=b.army||{rifle:6};b.queue=b.queue||[];b.tech=b.tech||{};b.log=b.log||[];b.shield=b.shield||0;b.seen=b.seen||Date.now();b.prodT=b.prodT||Date.now();
   if(!b.intelV){b.res.i=Math.max(b.res.i||0,500);b.intelV=1;} // intel became the premium currency: everyone starts with 500
@@ -1400,7 +1406,8 @@ function loadBase(){let b=null;try{b=JSON.parse(localStorage.getItem('tc.base'))
   return b;}
 // loaded at the end of this file, once every helper it uses exists
 let BASE=null;
-function saveBase(){landSoon();try{localStorage.setItem('tc.base',JSON.stringify(BASE));}catch(_){}}
+// now: an important change (spending, Save, loot, claims) that should reach the online save within seconds, not at the next 30 s save
+function saveBase(now){landSoon();try{localStorage.setItem('tc.base',JSON.stringify(BASE));}catch(_){}if(now&&NET)NET.soon();}
 const baseHq=()=>BASE.blds.find(b=>b.k==='hq').lv;
 /* ---------- unsaved changes: moving, placing, building and upgrading show Save / Undo until the player picks one ----------
    BASE.ck keeps the saved layout (every building except rocks and intel cases) and what was paid since (p), so Undo puts both back */
@@ -1410,10 +1417,10 @@ const ckSig=l=>JSON.stringify(l.map(o=>[o.k,o.s,o.lv,o.x,o.z,o.y||0,o.to||0,o.st
 function ckCommit(){BASE.ck={b:ckList(),p:{}};}
 function ckPay(c){pay(c);if(BASE.ck)RES.forEach(r=>{if(c[r])BASE.ck.p[r]=(BASE.ck.p[r]||0)+c[r];});}
 const unsaved=()=>!!(BASE&&BASE.ck)&&ckSig(BASE.ck.b)!==ckSig(ckList());
-function ckSave(){ckCommit();saveBase();ckBar();haptic();prompt('Base saved.',2);}
+function ckSave(){ckCommit();saveBase(1);ckBar();haptic();prompt('Base saved.',2);}
 function ckUndo(){const ck=BASE.ck;if(!ck)return;const h0=baseHq(),cur=BASE.blds;
   const back=ck.b.map(q=>{const o=Object.assign({},q),was=cur.find(c=>c.k===q.k&&c.s===q.s);if(was&&was.boost)o.boost=was.boost;return o;}),h=back.find(o=>o.k==='hq').lv;
-  BASE.blds=[...back,...cur.filter(o=>BK[o.k].obs&&fits(o.k,o.x,o.z,back,h,o))];refund(ck.p);ckCommit();saveBase();
+  BASE.blds=[...back,...cur.filter(o=>BK[o.k].obs&&fits(o.k,o.x,o.z,back,h,o))];refund(ck.p);ckCommit();saveBase(1);
   sel=null;placing=null;rowO=null;moving=false;if(selRing)selRing.visible=false;if(h!==h0)syncHq();refreshBase(true);baseHud();prompt('Changes undone. What they cost is back.',2.5);}
 function ckBar(){const b=$('saveBar');if(!b)return;const on=state==='base'&&!coach&&!xrMode&&unsaved();if(b.hidden===!on)return;b.hidden=!on;if(!on){const u=$('saveUndo');u.textContent='Undo';delete u.dataset.sure;}}
 const capOf=r=>{if(r==='i')return Infinity;let c=5000*baseHq();BASE.blds.forEach(b=>{if(BK[b.k].store===r&&!b.fresh)c+=capFor(r,b.lv);});return c;};
@@ -1443,10 +1450,10 @@ const chStats=()=>BASE.stats=Object.assign({win:0,s3:0,hqk:0,gold:0,held:0,train
 const chTier=c=>(BASE.claimed&&BASE.claimed[c.id])||0;
 const chReady=()=>{const s=chStats();return CH.filter(c=>{const t=chTier(c);return t<3&&c.v(s)>=c.at[t];}).length;};
 function claimCh(id){const c=CH.find(c=>c.id===id);if(!c)return;const t=chTier(c);if(t>=3||c.v(chStats())<c.at[t])return;
-  BASE.claimed=BASE.claimed||{};BASE.claimed[id]=t+1;BASE.res.i+=c.r[t];saveBase();baseHud();renderBasePanel();prompt(`${c.n} ${'★'.repeat(t+1)}: +${c.r[t]} intel.`,2);}
+  BASE.claimed=BASE.claimed||{};BASE.claimed[id]=t+1;BASE.res.i+=c.r[t];saveBase(1);baseHud();renderBasePanel();prompt(`${c.n} ${'★'.repeat(t+1)}: +${c.r[t]} intel.`,2);}
 // called when a full raid ends
 function noteRaid(s,banked){const st=chStats();if(s.stars)st.win++;if(s.stars===3)st.s3++;if(blds.some(b=>b.hq&&!b.alive))st.hqk++;if(banked)st.gold+=banked.g||0;saveBase();}
-function spend(n){if(BASE.res.i<n){prompt('Not enough intel. Claim challenges or get more in the Intel tab.',3);return false;}BASE.res.i-=n;saveBase();baseHud();return true;}
+function spend(n){if(BASE.res.i<n){prompt('Not enough intel. Claim challenges or get more in the Intel tab.',3);return false;}BASE.res.i-=n;saveBase(1);baseHud();return true;}
 const intelBtn=n=>`<i class="dot i"></i>${fmtN(n)}`;
 const shieldLeft=()=>Math.max(0,(BASE.shield||0)-Date.now())/1000;
 let raidHq=4,raidArmy=null;
@@ -1741,7 +1748,7 @@ const loginTier=st=>LOGIN_TIER[Math.min(3,Math.floor((st-1)/7))];
 const loginReward=st=>Math.round(LOGIN[(st-1)%7]*loginTier(st)[1]);
 function loginCheck(){const L=BASE.login=BASE.login||{last:'',streak:0,got:''},today=dayKey(Date.now()),yest=dayKey(Date.now()-86400000);
   if(L.last!==today){L.streak=L.last===yest?L.streak+1:1;L.last=today;saveBase();}return L.got!==today;}
-function claimLogin(){const L=BASE.login;if(!L||L.got===L.last)return;const n=loginReward(L.streak);L.got=L.last;BASE.res.i+=n;saveBase();baseHud();showDaily(false);renderBasePanel();prompt(`Day ${L.streak} in a row: +${n} intel.`,2.5);}
+function claimLogin(){const L=BASE.login;if(!L||L.got===L.last)return;const n=loginReward(L.streak);L.got=L.last;BASE.res.i+=n;saveBase(1);baseHud();showDaily(false);renderBasePanel();prompt(`Day ${L.streak} in a row: +${n} intel.`,2.5);}
 function dailyHtml(short){const L=BASE.login,st=L.streak,w=Math.floor((st-1)/7),d0=w*7,claimed=L.got===L.last;
   return `<b>Daily intel · ${loginTier(st)[0]}</b><span class="muted">Day ${st} in a row${short?'':'. Missing a day starts the streak over; every full week in a row pays more (Recruit, Veteran ×1.5, Elite ×2, Legend ×3)'}.</span>
     <div class="days">${LOGIN.map((_,i)=>{const day=d0+i+1,got=day<st||(day===st&&claimed);return `<div class="day${got?' got':''}${day===st?' now':''}"><span>Day ${day}</span>${intelBtn(loginReward(day))}${got?'<i>✓</i>':''}</div>`;}).join('')}</div>`;}
@@ -1758,7 +1765,7 @@ const costTxt=c=>RES.filter(r=>c[r]).map(r=>`<span class="cost"><i class="dot ${
 const canPay=c=>RES.every(r=>BASE.res[r]>=(c[r]||0));
 function pay(c){RES.forEach(r=>BASE.res[r]-=(c[r]||0));}
 function refund(c){RES.forEach(r=>BASE.res[r]=Math.min(capOf(r),BASE.res[r]+(c[r]||0)));}
-function startUpgrade(o){const to=o.lv+1,c=costOf(o.k,to);if(to>maxLv(o.k,baseHq())||!canPay(c)||busy()>=builders())return;ckPay(c);o.to=to;o.until=Date.now()+timeOf(o.k,to)*1000;saveBase();refreshBase();}
+function startUpgrade(o){const to=o.lv+1,c=costOf(o.k,to);if(to>maxLv(o.k,baseHq())||!canPay(c)||busy()>=builders())return;ckPay(c);o.to=to;o.until=Date.now()+timeOf(o.k,to)*1000;saveBase(1);refreshBase();}
 // new buildings take a builder and time; barriers and obstacles are placed at once, then dragged where you want them
 // barriers and obstacles: choose one, then tap the map where it goes (press and drag to lay a line of barriers)
 /* base training: walks a new commander through placing the HQ, a defense, storage and a barrier line, moving things, and the automatic layout */
@@ -1904,7 +1911,7 @@ async function simulateAttack(){const h=baseHq(),att=clamp(h+[-1,0,0,1][Math.flo
   prompt('Your base is under attack…',0);const r=await runDefense(L);Object.assign(L,r);prompt('',0);
   RES.forEach(x=>{BASE.res[x]=Math.max(0,BASE.res[x]-L.lost[x]);});
   L.sh=L.pct>=90?16:L.pct>=60?14:L.pct>=40?12:0;if(L.sh)BASE.shield=Math.max(BASE.shield||0,Date.now()+L.sh*3600000);
-  if(!L.stars)chStats().held++;BASE.log.unshift(L);BASE.log=BASE.log.slice(0,10);saveBase();return L;}
+  if(!L.stars)chStats().held++;BASE.log.unshift(L);BASE.log=BASE.log.slice(0,10);saveBase(1);return L;}
 // while you were away: one attack chance for every 30 minutes without a shield, at most two
 async function checkAttacks(){const away=Date.now()-(BASE.seen||Date.now());BASE.seen=Date.now();saveBase();if(away<30*60000)return;let n=0;
   for(let k=0;k<Math.min(2,Math.floor(away/(30*60000)));k++){if(shieldLeft()>0)break;if(Math.random()<.5){await simulateAttack();n++;}}
@@ -2020,9 +2027,9 @@ function initBase(){const el=$('basePanel');makeResIcons();sheet(false);
     if(t.dataset.pk){const k=t.dataset.pk;if(raidPick){raidPick[k]=clamp((raidPick[k]||0)+(+t.dataset.d),0,BASE.army[k]||0);renderBasePanel();}return;}
     if(t.dataset.place)return setPlacing(t.dataset.place);
     if(t.dataset.build)return startBuild(t.dataset.build,+t.dataset.n||1);
-    if(t.dataset.untrain){const k=t.dataset.untrain;if(!(BASE.army[k]>0))return;refund(trainCost(k));BASE.army[k]--;saveBase();renderBasePanel();baseHud();return;}
-    if(t.dataset.train){const k=t.dataset.train,c=trainCost(k);if(!canPay(c)||armyUsed()+TR[k].sp>armyCap())return;pay(c);BASE.army[k]=(BASE.army[k]||0)+1;chStats().train++;saveBase();renderBasePanel();baseHud();return;}
-    if(t.dataset.research){const k=t.dataset.research,to=techOf(k)+1,c=researchCost(k,to);if(!canPay(c)||BASE.research)return;pay(c);BASE.research={k,to,until:Date.now()+researchTime(to)*1000};saveBase();renderBasePanel();baseHud();return;}
+    if(t.dataset.untrain){const k=t.dataset.untrain;if(!(BASE.army[k]>0))return;refund(trainCost(k));BASE.army[k]--;saveBase(1);renderBasePanel();baseHud();return;}
+    if(t.dataset.train){const k=t.dataset.train,c=trainCost(k);if(!canPay(c)||armyUsed()+TR[k].sp>armyCap())return;pay(c);BASE.army[k]=(BASE.army[k]||0)+1;chStats().train++;saveBase(1);renderBasePanel();baseHud();return;}
+    if(t.dataset.research){const k=t.dataset.research,to=techOf(k)+1,c=researchCost(k,to);if(!canPay(c)||BASE.research)return;pay(c);BASE.research={k,to,until:Date.now()+researchTime(to)*1000};saveBase(1);renderBasePanel();baseHud();return;}
     if(t.dataset.replay!=null){watchReplay(+t.dataset.replay);return;}
     if(t.dataset.c)return doAct(t.dataset.c);
     if(a==='claimday')return claimLogin();
@@ -2032,7 +2039,7 @@ function initBase(){const el=$('basePanel');makeResIcons();sheet(false);
     if(t.dataset.claim)return claimCh(t.dataset.claim);
     if(t.dataset.shield!=null){const ix=+t.dataset.shield,[hh,c,n,cdh]=SHIELDS[ix];if(((BASE.shCd&&BASE.shCd[ix])||0)>Date.now())return;if(spend(c)){BASE.shCd=BASE.shCd||{};BASE.shCd[ix]=Date.now()+cdh*3600000;BASE.shield=Math.max(BASE.shield||0,Date.now())+hh*3600000;saveBase();renderBasePanel();prompt(`Shield up for ${n}.`,2);}return;}
     if(t.dataset.fill){const r=t.dataset.fill,n=Math.floor(capOf(r)-BASE.res[r]);if(n>0&&spend(fillCost(n))){BASE.res[r]+=n;saveBase();refreshBase();prompt(`${RESN[r]} storage filled.`,2);}return;}
-    if(t.dataset.pack!=null){const [n,a]=PACKS[+t.dataset.pack];BASE.res.i+=a;saveBase();baseHud();renderBasePanel();prompt(`${n}: +${fmtN(a)} intel (test, no charge).`,2);return;}
+    if(t.dataset.pack!=null){const [n,a]=PACKS[+t.dataset.pack];BASE.res.i+=a;saveBase(1);baseHud();renderBasePanel();prompt(`${n}: +${fmtN(a)} intel (test, no charge).`,2);return;}
     if(a==='hire'){const nb=builders();if(nb<BUILDERS_MAX&&spend(BUILDER_COST[nb+1])){BASE.builders=nb+1;saveBase();renderBasePanel();prompt(`Builder ${nb+1} hired.`,2);}return;}
     if(a==='skip'&&sel&&sel.o.until){if(spend(skipCost((sel.o.until-Date.now())/1000))){sel.o.until=1;baseTick(1);}return;}
     if(a==='skipres'&&BASE.research){if(spend(skipCost((BASE.research.until-Date.now())/1000))){BASE.research.until=1;baseTick(1);}return;}
@@ -2081,7 +2088,7 @@ function panelRaid(){let h=`<span class="lbl">Your army for this raid</span><spa
   h+=`</div><div class="row"><button type="button" class="tbtn" data-act="pickall">Bring all</button><button type="button" class="tbtn" data-act="picknone">Bring none</button></div>`;
   return h;}
 // loot taken in a raid goes into your storages, up to what they hold
-function bankLoot(){const got={};RES.forEach(r=>{got[r]=Math.max(0,Math.min(Math.round(loot[r]||0),capOf(r)-BASE.res[r]));BASE.res[r]+=got[r];});saveBase();return got;}
+function bankLoot(){const got={};RES.forEach(r=>{got[r]=Math.max(0,Math.min(Math.round(loot[r]||0),capOf(r)-BASE.res[r]));BASE.res[r]+=got[r];});saveBase(1);return got;}
 
 /* ---------- Quest: the base panel, floating beside the board ---------- */
 // the page's own base panel stays laid out (only invisible) in mixed reality; every change to it is copied onto a canvas
@@ -3153,7 +3160,7 @@ function promoBanner(r){const b=$('banner'),n=rankName(r,cur);const lv=levelName
 let PLAYER_HQ=baseHq(); // your HQ level comes from your base
 const enemyHq=()=>mode==='tutorial'?1:raidHq;
 let serviceXp=0;try{serviceXp=+localStorage.getItem('tc.serviceXp')||0;}catch(_){}
-function saveXp(){try{localStorage.setItem('tc.serviceXp',String(serviceXp));}catch(_){}}
+function saveXp(){try{localStorage.setItem('tc.serviceXp',String(serviceXp));}catch(_){}if(NET)NET.soon();}
 function raidXp(s){return Math.round((20+25*s.stars+s.pct)*(1+.1*(enemyHq()-1)));}
 // XP progress inside the current level, and what the next level is called
 function lvlProgress(xp,lv){const lo=levelXp(lv.L),hi=levelXp(lv.L+1);return lv.L>=200?1:clamp((xp-lo)/Math.max(1,hi-lo),0,1);}
@@ -3161,7 +3168,8 @@ function rankLine(xp,lv){if(lv.pending){const nr=lv.r+1;return `Level ${lv.L} ·
   if(lv.L>=200)return `Level 200 · ${fmtN(xp)} XP · top level`;
   return `Level ${lv.L} of 200 · ${fmtN(xp-levelXp(lv.L))} / ${fmtN(levelXp(lv.L+1)-levelXp(lv.L))} XP to ${levelName(lv.L+1,cur)}`;}
 /* ---------- the commander's name: chosen on first launch, names the base, and is how the radio addresses you ---------- */
-let playerName='';try{playerName=localStorage.getItem('tc.name')||'';}catch(_){}
+// the name may come from the online save: only the characters a name may have (the server enforces the same rule)
+let playerName='';try{playerName=(localStorage.getItem('tc.name')||'').replace(/[^A-Za-z0-9 ]/g,'').slice(0,15);}catch(_){}
 // plain letters only, as the server requires: look-alike letters from other alphabets could copy someone's name
 const NAME_OK=/^[A-Za-z0-9 ]{3,15}$/,cleanName=v=>v.replace(/\s+/g,' ').trim(),nameKey=v=>cleanName(v).toLowerCase();
 // names are unique ignoring capitals. Until the server exists this list stands in for names other players already hold
@@ -3207,11 +3215,11 @@ function nameDlg(first,why){const el=$('nameDlg'),inp=$('nameIn'),pv=$('namePv')
     if(NET&&NET.st.on){ok.disabled=true;NET.claimName(v).then(a=>{if(a==='ok')return fin(v);ok.disabled=false;msg.className='namemsg bad';
       msg.textContent=a==='taken'?`“${v}” is taken`:a==='wait'?'You changed your name recently. Try again later.':'That name is not allowed';xrDirty=true;}).catch(()=>fin(v));}
     else fin(v);};
-  const fin=v=>{if(paid){BASE.res.g-=RENAME_COST;saveBase();if(state==='base')baseHud();}
+  const fin=v=>{if(paid){BASE.res.g-=RENAME_COST;saveBase(1);if(state==='base')baseHud();}
     if(!first){renames++;renameAt=Date.now();try{localStorage.setItem('tc.renames',String(renames));localStorage.setItem('tc.renameAt',String(renameAt));}catch(_){}}
     playerName=v;try{localStorage.setItem('tc.name',v);}catch(_){}el.hidden=true;renderBadge();if(state==='base'){baseHud();renderBasePanel();}xrDirty=true;if(first&&state==='menu')enterBase();};
   ok.onclick=done;inp.onkeydown=e=>{if(e.key==='Enter')done();};$('nameCancel').onclick=()=>{el.hidden=true;};}
-function renderBadge(){const lv=levelFor(serviceXp,PLAYER_HQ);$('rkIns').innerHTML=insignia(lv.r,cur,52);$('rkName').innerHTML=`${rankName(lv.r,cur)}${playerName?' '+playerName:''} <small>Lv ${lv.sub}</small>`;
+function renderBadge(){const lv=levelFor(serviceXp,PLAYER_HQ);$('rkIns').innerHTML=insignia(lv.r,cur,52);$('rkName').innerHTML=`${rankName(lv.r,cur)}<span></span> <small>Lv ${lv.sub}</small>`;$('rkName').querySelector('span').textContent=playerName?' '+playerName:'';
   $('rkSub').textContent=rankLine(serviceXp,lv);$('rkFill').style.width=(lv.pending?100:lvlProgress(serviceXp,lv)*100).toFixed(1)+'%';$('rkFill').classList.toggle('held',lv.pending);$('rkHq').textContent=PLAYER_HQ;}
 function endXp(x0,before,lv){const from=before.L===lv.L?lvlProgress(x0,before):0,to=lv.pending?1:lvlProgress(serviceXp,lv);
   const up=result.levelUp?`<div class="lvup">Level up · ${levelName(lv.L,cur)}</div>`:'',un=result.unlocked.length?`<div class="lvup new">Unlocked: ${result.unlocked.join(', ')}</div>`:'';
@@ -3883,7 +3891,7 @@ function facDlg(first){const el=$('facDlg'),ok=$('facOk');let pick=first?null:nu
     ok.disabled=!pick;ok.textContent=pick?(first?'Continue':'Join '+FAC_NAME[pick]):'Pick a faction';xrDirty=true;};
   document.querySelectorAll('#facPick [data-pick]').forEach(b=>b.onclick=()=>{pick=b.dataset.pick;draw();});draw();
   ok.onclick=()=>{if(!pick)return;try{localStorage.setItem('tc.fac',pick);if(!first)localStorage.setItem('tc.facSeason',seasonKey());}catch(_){}
-    if(savedFac&&savedFac!==pick)resetMap();savedFac=pick;if(NET&&NET.st.on)NET.setFaction(pick).catch(()=>{});setFaction(pick);el.hidden=true;xrDirty=true;if(first&&!playerName)nameDlg(true);else if(first){if(state==='menu')enterBase();}else openSettings(true);};
+    if(savedFac&&savedFac!==pick)resetMap();savedFac=pick;if(NET&&NET.st.on){NET.setFaction(pick).catch(()=>{});NET.soon();}setFaction(pick);el.hidden=true;xrDirty=true;if(first&&!playerName)nameDlg(true);else if(first){if(state==='menu')enterBase();}else openSettings(true);};
   $('facCancel').onclick=()=>{el.hidden=true;openSettings(true);};}
 // falling snow for the winter map: flakes drift down over the board and wrap back to the top
 const snowfall=(()=>{const n=900,p=new Float32Array(n*3);for(let i=0;i<n;i++){p[i*3]=rand(-12,12);p[i*3+1]=rand(0,9);p[i*3+2]=rand(-8,12);}
@@ -4152,7 +4160,7 @@ var NET=(()=>{
     if(q&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(h)&&/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(q))URL_=q;}catch(_){}
   const ls={get:k=>{try{return localStorage.getItem(k);}catch(_){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);}catch(_){}},del:k=>{try{localStorage.removeItem(k);}catch(_){}}};
   let ses=null;try{ses=JSON.parse(ls.get('tc.auth')||'null');}catch(_){}
-  const st={on:false,email:null,via:null};
+  const st={on:false,email:null,via:null,saved:+ls.get('tc.savedAt')||0,err:null,dirty:0,conflict:false};
   const keep=s=>{const u=s&&s.user||{};ses=s?{a:s.access_token,r:s.refresh_token,x:(s.expires_at||Math.floor(Date.now()/1e3)+(s.expires_in||3600)),id:u.id,email:u.email||null,via:(u.app_metadata&&u.app_metadata.provider)||'email'}:null;
     if(ses){ls.set('tc.auth',JSON.stringify(ses));st.email=ses.email;st.via=ses.via;}else ls.del('tc.auth');};
   async function call(path,o={}){const h={apikey:KEY,'Content-Type':'application/json'};if(o.auth!==false&&ses)h.Authorization='Bearer '+ses.a;
@@ -4165,30 +4173,106 @@ var NET=(()=>{
     catch(e){if(e.status>=400&&e.status<500){keep(null);return 'none';}return 'offline';}}
   const rpc=async(f,a)=>{if(await ready()!=='ok')throw new Error('offline');return call('/rest/v1/rpc/'+f,{body:a||{}});};
 
-  /* the cloud save: every tc.* setting of this device except the sign-in itself and test switches */
-  const SKIP=new Set(['tc.auth','tc.localAt','tc.pushed','tc.perf','tc.unlockAll','tc.facAny','tc.base.bak']);
-  const mine=k=>k&&k.startsWith('tc.')&&!SKIP.has(k);
+  /* the cloud save: every tc.* setting of this device except the sign-in itself, test switches and this device's own sync notes */
+  const SKIP=new Set(['tc.auth','tc.localAt','tc.pushed','tc.perf','tc.unlockAll','tc.facAny','tc.base.bak','tc.srv','tc.savedAt','tc.lastW','tc.sent','tc.chain']);
+  const mine=k=>typeof k==='string'&&/^tc\.[A-Za-z0-9.]{1,40}$/.test(k)&&!SKIP.has(k);
   function snap(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(mine(k))o[k]=localStorage.getItem(k);}}catch(_){}return o;}
+  const size=o=>{let n=0;for(const k in o)n+=k.length+o[k].length;return n;};
   // a short fingerprint of the save, to know whether it changed since it last went up
   const sig=o=>{const t=JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36)+'.'+t.length;};
-  // a save from the server is checked before it touches this device: only tc.* text values, nothing oversized
-  function valid(d){if(!d||typeof d!=='object'||d.v!==1||typeof d.at!=='number'||!d.ls||typeof d.ls!=='object')return false;
-    let n=0;for(const k in d.ls){if(!mine(k)||typeof d.ls[k]!=='string')return false;n+=k.length+d.ls[k].length;}return n<95000;}
-  function apply(d){try{const old=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(mine(k))old.push(k);}old.forEach(k=>localStorage.removeItem(k));}catch(_){}
-    for(const k in d.ls)ls.set(k,d.ls[k]);ls.set('tc.localAt',String(d.at));ls.set('tc.pushed',sig(d.ls));}
-  async function pull(){const r=await call('/rest/v1/saves?select=data&user_id=eq.'+encodeURIComponent(ses.id),{method:'GET'});return r&&r[0]?r[0].data:null;}
-  const up=(o,at,keepalive)=>call('/rest/v1/saves?on_conflict=user_id',{headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:{user_id:ses.id,data:{v:1,at,ls:o}},keepalive});
+  // the same, ignoring the clocks the base ticks by itself (last seen, production): a change in those alone is not progress worth asking about
+  const psig=o=>sig(Object.assign({},o,o['tc.base']?{'tc.base':o['tc.base'].replace(/"(seen|prodT|obsT)":\d+/g,'')}:{}));
+  // sizes: the server refuses a save above about 100 KB (see online/step1-setup.sql), so one never goes up above HARD.
+  // Each attack report carries a full replay (~20 KB on a big base), so above SOFT the replays of the oldest reports stay on this
+  // device only (the reports themselves still go up). SOFT also keeps the last save before closing under the browser's 64 KB keepalive limit
+  const SOFT=56000,HARD=95000,READ=1000000;
+  function slim(o){if(size(o)<=SOFT||!o['tc.base'])return o;let b;try{b=JSON.parse(o['tc.base']);}catch(_){return o;}
+    const L=b&&Array.isArray(b.log)?b.log:[];o=Object.assign({},o);
+    for(let i=L.length-1;i>=0&&size(o)>SOFT;i--)if(L[i]&&(L[i].snap||L[i].plan)){delete L[i].snap;delete L[i].plan;o['tc.base']=JSON.stringify(b);}
+    return o;}
+  // a save from the server is checked before it touches this device: only tc.* text values, a base that parses, nothing huge.
+  // Its contents are still treated as untrusted when shown (text, never HTML)
+  function valid(d){if(!d||typeof d!=='object'||d.v!==1||!d.ls||typeof d.ls!=='object'||Array.isArray(d.ls))return false;
+    for(const k in d.ls)if(!mine(k)||typeof d.ls[k]!=='string')return false;
+    if(size(d.ls)>READ||!d.ls['tc.base'])return false;
+    try{const b=JSON.parse(d.ls['tc.base']);return !!(b&&typeof b==='object'&&Array.isArray(b.blds)&&b.res&&typeof b.res==='object');}catch(_){return false;}}
+  // whatever this device had is kept as a backup (tc.base.bak, this device only) before another copy replaces it
+  function backup(o){if(o&&o['tc.base'])try{localStorage.setItem('tc.base.bak',JSON.stringify({at:Date.now(),ls:o}));}catch(_){}}
+  // which server copy this device last saw: the server's own time stamp, so a wrong device clock can't make an old copy look new
+  const srv=()=>{try{const v=JSON.parse(ls.get('tc.srv')||'null');return v&&ses&&v.id===ses.id&&typeof v.t==='string'?v.t:null;}catch(_){return null;}};
+  function known(t){ls.set('tc.srv',JSON.stringify({id:ses.id,t}));st.saved=Date.now();ls.set('tc.savedAt',String(st.saved));st.err=null;st.dirty=0;}
+  function apply(d,t){const cur=snap();if(sig(cur)!==sig(d.ls))backup(cur);
+    try{const old=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(mine(k))old.push(k);}old.forEach(k=>localStorage.removeItem(k));}catch(_){}
+    for(const k in d.ls)ls.set(k,d.ls[k]);ls.set('tc.pushed',sig(d.ls));ls.del('tc.localAt');
+    ls.set('tc.chain',JSON.stringify(chainOf(d)));ls.set('tc.sent',JSON.stringify({s:psig(d.ls),ok:1}));known(t);}
+  // the tags of the last few writes this copy grew from, so a device can tell later that another device's save already contains its own last one
+  const chainOf=d=>(Array.isArray(d.p)?d.p:d.w?[d.w]:[]).filter(x=>typeof x==='string'&&x.length<16).slice(0,8);
+  const chain=()=>{try{const c=JSON.parse(ls.get('tc.chain')||'[]');return Array.isArray(c)?c:[];}catch(_){return [];}};
+  const sent=()=>{try{return JSON.parse(ls.get('tc.sent')||'null')||{};}catch(_){return {};}};
+  const Q=()=>'/rest/v1/saves?user_id=eq.'+encodeURIComponent(ses.id);
+  async function pull(cols){const r=await call(Q()+'&select='+(cols||'data,updated_at'),{method:'GET'});return Array.isArray(r)&&r[0]||null;}
+  // a write lands only on the copy this device last saw, so a device with an old base can never overwrite newer progress made elsewhere.
+  // Returns the new server stamp, or null when the online copy changed in the meantime. Each write carries a random tag (w) so this
+  // device recognises its own last write even if the answer was lost (tab closed)
+  // what was sent is noted before sending: when the page closes, the answer never arrives, but the next start still knows
+  async function write(o,t,keepalive,full){const w=Math.random().toString(36).slice(2,10),p=[w,...chain()].slice(0,8),body={data:{v:1,at:Date.now(),w,p,ls:o}};
+    ls.set('tc.lastW',w);ls.set('tc.sent',JSON.stringify({s:psig(full||o),w}));
+    const ka=!!keepalive&&JSON.stringify(body).length<60000,h={Prefer:'return=representation'};
+    const r=t?await call(Q()+'&updated_at=eq.'+encodeURIComponent(t)+'&select=updated_at',{method:'PATCH',headers:h,body,keepalive:ka})
+      :await call('/rest/v1/saves?select=updated_at',{headers:h,body:Object.assign({user_id:ses.id},body),keepalive:ka}).catch(e=>{if(e.status===409)return [];throw e;});
+    const u=Array.isArray(r)&&r[0]&&r[0].updated_at||null;if(u){ls.set('tc.chain',JSON.stringify(p));ls.set('tc.sent',JSON.stringify({s:psig(full||o),w,ok:1}));}return u;}
+  let busyP=null,lastPush=0,soonT=0,lastWarn=0;
+  const push=(force,keepalive)=>busyP||(busyP=push1(force,keepalive).finally(()=>{busyP=null;}));
   // a copy without a base (storage wiped while the game is open, or a brand-new player) never replaces the one online
-  async function push(force,keepalive){if(!st.on||!ses||!ls.get('tc.auth'))return;const o=snap(),s=sig(o);if(!o['tc.base']||(!force&&s===ls.get('tc.pushed')))return;
-    const at=Date.now();ls.set('tc.localAt',String(at));
-    try{await up(o,at,keepalive);ls.set('tc.pushed',s);}catch(e){if(e.status===401&&await ready()==='ok')try{await up(o,at);ls.set('tc.pushed',s);}catch(_){}}}
-  // newest wins: a newer copy from another device replaces this one (and the game restarts on it); otherwise this device's copy goes up
-  async function sync(){const d=await pull();const local=+ls.get('tc.localAt')||0;
-    if(d&&valid(d)&&d.at>local&&sig(d.ls)!==sig(snap())){apply(d);location.reload();return true;}
-    await push(!d);return false;}
+  async function push1(force,keepalive){if(!st.on||!ses||!ls.get('tc.auth')||st.conflict)return;const o=snap(),s=sig(o);
+    if(st.err==='old'||!o['tc.base']||(!force&&s===ls.get('tc.pushed')))return;
+    const u=slim(o);if(size(u)>HARD){st.err='big';return warn();}
+    lastPush=Date.now();
+    try{let t;try{t=await write(u,srv(),keepalive,o);}catch(e){if(e.status!==401||!ses)throw e;ses.x=0;if(await ready()!=='ok')throw e;t=await write(u,srv(),false,o);}   // token refused: refresh it once
+      if(!t){st.conflict=true;return settle();}
+      ls.set('tc.pushed',s);known(t);}
+    catch(e){if(!ses)st.on=false;st.err=!ses?'auth':!e.status?'offline':e.status===413||(e.status===400&&/size|large|check/i.test(e.message))?'big':'server';warn();}}
+  // which copy to keep, decided by the server's stamp (device clocks don't matter):
+  //  online copy unchanged since this device last saw it → this device's copy goes up;
+  //  changed, and this device has nothing new → the online copy loads; a device that never synced this account also loads it;
+  //  both changed → the player picks (online is the default). The copy not kept stays on this device as tc.base.bak
+  async function sync(){const r=await pull(),k=srv();
+    if(!r){ls.del('tc.srv');await push(true);return false;}   // nothing online yet: this device's base goes up
+    const d=r.data,t=r.updated_at,cur=snap(),sn=sent();st.conflict=false;
+    // nothing new here: this device's progress equals what it last sent, and that write either landed or the online copy grew from it
+    const changed=psig(cur)!==sn.s||!(sn.ok||(d&&Array.isArray(d.p)&&d.p.includes(sn.w)));
+    if(k===t||(d&&d.w&&d.w===ls.get('tc.lastW'))){known(t);if(d&&d.w===sn.w)ls.set('tc.chain',JSON.stringify(chainOf(d)));await push(false);return false;}
+    if(d&&typeof d.v==='number'&&d.v>1){st.err='old';return false;}            // saved by a newer version of the game: never overwrite it
+    if(!valid(d)){if(cur['tc.base']){known(t);await push(true);}return false;}   // unreadable online copy: this device's base replaces it
+    if(!cur['tc.base']){apply(d,t);location.reload();return true;}
+    // devices signed in before this check existed: the old rule (newest wins by the save's own time) decides once
+    const was=+ls.get('tc.localAt')||0;
+    if(k===null&&was&&d.at===was){known(t);await push(false);return false;}
+    if(k===null&&was&&d.at<was&&changed){known(t);await push(true);return false;}
+    if(k!==null&&changed&&!window.confirm('Your base was changed on another device, and this device also has changes that are not online yet.\n\n'+
+      'OK: load the online base (this device\'s version is kept as a backup).\nCancel: keep this device\'s base and save it online.')){
+      backup(d.ls);known(t);await push(true);return false;}
+    apply(d,t);location.reload();return true;}
+  // a clash found while saving is sorted out at once, unless a raid is running (then at the next quiet moment)
+  let settling=false;
+  function settle(){if(settling||(typeof state!=='undefined'&&state==='battle'))return;settling=true;
+    sync().catch(e=>{st.err=e.status?'server':'offline';}).finally(()=>{settling=false;});}
+  // after a while in the background, look whether another device saved meanwhile (a tiny request: only the stamp)
+  let hidAt=0;
+  async function wake(){if(!st.on||!ses||Date.now()-hidAt<15000)return;try{if(await ready()!=='ok')return;const r=await pull('updated_at');
+    if(r&&r.updated_at!==srv())settle();}catch(_){}}
+  // important moments (Save, upgrades, spending, loot, claims, names) go up within a few seconds; at most one save every 8 s
+  function soon(){if(!st.on)return;clearTimeout(soonT);soonT=setTimeout(function go(){const w=8000-(Date.now()-lastPush);if(w>0)soonT=setTimeout(go,w);else push(false);},2500);}
+  // the player hears about it when progress hasn't reached the server for 10 minutes (at most every half hour)
+  function warn(){const now=Date.now();if(!st.dirty)st.dirty=now;if(now-st.dirty<600000||now-lastWarn<1800000)return;lastWarn=now;
+    try{prompt('Your progress has not been saved online for a while. '+(why()||'It is saved on this device.'),5);}catch(_){}}
+  const why=()=>st.err==='offline'?'The server can\'t be reached; it is saved on this device and goes up when you are back online.':
+    st.err==='big'?'Your save is too big to go online.':st.err==='auth'?'Sign in again to save it online.':st.err==='old'?'Reload the page to get the newest version of the game.':
+    st.err==='server'?'The server refused it; it will try again.':'';
 
   /* names and factions: the server has the final word */
   async function profile(){const r=await rpc('my_profile');const p=r&&r[0]||{};
+    if(typeof p.name!=='string'||!/^[A-Za-z0-9 ]{3,15}$/.test(p.name))p.name=null;   // the server checks names; this device checks again
     if(p.name&&p.name!==playerName){playerName=p.name;ls.set('tc.name',p.name);renderBadge();}
     else if(!p.name&&playerName){const r2=await rpc('claim_name',{n:playerName});
       if(r2==='taken'){ls.del('tc.name');playerName='';renderBadge();nameDlg(true,'Another commander already has your name. Pick a new one.');}}
@@ -4197,11 +4281,16 @@ var NET=(()=>{
 
   let timer=0,later=0;
   // signed in: bring the save up to date, then keep it there. Offline, the game plays on this device and tries again every minute
-  async function online(again){const r=await ready();if(r!=='ok'){st.on=false;if(r==='offline'){clearTimeout(later);later=setTimeout(online,60000);}return r;}
+  async function online(again){const r=await ready();if(r!=='ok'){st.on=false;if(r==='offline'){st.err='offline';clearTimeout(later);later=setTimeout(online,60000);}else if(ls.get('tc.srv'))st.err='auth';return r;}
     st.on=true;st.email=ses.email;st.via=ses.via;
     // a session the server no longer accepts (signed out elsewhere, account removed) is refreshed once, else the sign-in screen shows
-    try{if(await sync())return 'reload';}catch(e){if(e.status===401&&!again){ses.x=0;return online(true);}if(!e.status){st.on=false;later=setTimeout(online,60000);return 'offline';}console.warn('online:',e.message);}
-    if(!timer){timer=setInterval(()=>push(false),30000);document.addEventListener('visibilitychange',()=>{if(document.hidden)push(false,true);});}
+    try{if(await sync())return 'reload';}catch(e){if(e.status===401&&!again){ses.x=0;return online(true);}if(!e.status){st.on=false;st.err='offline';clearTimeout(later);later=setTimeout(online,60000);return 'offline';}st.err='server';console.warn('online:',e.message);}
+    // name and faction picked while offline reach the server now, and the server's (checked) ones win over this device's
+    if(!profile.done){profile.done=1;setTimeout(()=>profile().catch(e=>console.warn('profile:',e.message)),1500);}
+    if(!timer){timer=setInterval(()=>{if(st.conflict)settle();else push(false);},30000);
+      // leaving the page (tab closed, app sent to the background, headset browser exited) sends what is new at once
+      const bye=()=>{hidAt=Date.now();push(false,true);};
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)bye();else wake();});addEventListener('pagehide',bye);addEventListener('freeze',bye);}
     return 'ok';}
 
   /* signing in */
@@ -4242,11 +4331,17 @@ var NET=(()=>{
   const resend=email=>call('/auth/v1/resend',{auth:false,body:{type:'signup',email}});
   const forgot=email=>call('/auth/v1/recover',{auth:false,body:{email}});
   async function reset(email,token,password){keep(await call('/auth/v1/verify',{auth:false,body:{type:'recovery',email,token}}));await call('/auth/v1/user',{method:'PUT',body:{password}});}
-  async function signOut(){try{await call('/auth/v1/logout',{body:{}});}catch(_){}keep(null);st.on=false;
+  // signing out sends the latest changes first; if they can't go up, the player decides whether to lose them
+  // window.confirm: inside NET, confirm() is the email-code check below
+  async function signOut(){if(st.on)await Promise.race([push(false),new Promise(r=>setTimeout(r,8000))]).catch(()=>{});
+    if(ls.get('tc.base')&&sig(snap())!==ls.get('tc.pushed')&&!window.confirm('Your latest changes could not be saved online and will be lost on this device. Sign out anyway?'))return false;
+    try{await call('/auth/v1/logout',{body:{}});}catch(_){}keep(null);st.on=false;
     // the base stays safe online; this device is cleared so the next person starts at the sign-in screen
-    try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('tc.'))ks.push(k);}ks.forEach(k=>localStorage.removeItem(k));}catch(_){}location.reload();}
+    try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('tc.'))ks.push(k);}ks.forEach(k=>localStorage.removeItem(k));}catch(_){}location.reload();return true;}
+  // for Settings → Account: is there anything on this device that isn't online yet
+  const pending=()=>!!ls.get('tc.base')&&sig(snap())!==ls.get('tc.pushed');
 
-  return {st,online,oauth,oauthReturn,providers,googleButton,signUp,signIn,confirm,resend,forgot,reset,signOut,push,
+  return {st,online,oauth,oauthReturn,providers,googleButton,signUp,signIn,confirm,resend,forgot,reset,signOut,push,soon,pending,why,
     nameFree:n=>rpc('name_free',{n}),claimName:n=>rpc('claim_name',{n}),setFaction:f=>rpc('set_faction',{f})};
 })();
 
@@ -4269,7 +4364,7 @@ var NET=(()=>{
   const setMode=m=>{mode=m;step='form';say('');draw();};
   // a base already saved with this account wins over what this device has; with none online, this device's base goes up
   async function finish(){el.hidden=true;pw.value='';cd.value='';try{localStorage.removeItem('tc.localAt');}catch(_){}const r=await NET.online();if(r==='reload')return;
-    try{if(NET.st.on)await NET.push(true);}catch(_){}if(done){const f=done;done=null;f();}}
+    try{if(NET.st.on)await NET.push(false);}catch(_){}if(done){const f=done;done=null;f();}}
   async function next(){if(go.disabled)return;const mail=em.value.trim().toLowerCase(),pass=pw.value,code=cd.value.replace(/\D/g,'');
     if(!EMAIL.test(mail))return say('Enter a valid email address.',true);
     if((step==='form'||step==='reset')&&(pass.length<8||pass.length>72))return say('The password needs 8 or more characters.',true);
@@ -4303,13 +4398,19 @@ var NET=(()=>{
   // someone who played before accounts existed probably wants to create one; a cleared device most likely has one already
   function ls0(){try{return !localStorage.getItem('tc.base')&&!!localStorage.getItem('tcSignedOut');}catch(_){return false;}}}
 
-// Settings → Account: who is signed in, and signing out
-{function acctSync(){const st=NET.st,t=$('acctSt');t.firstChild.textContent=st.on?'Signed in ':'Offline ';
-    const via=st.via==='google'?'Google':st.via==='apple'?'Apple':'email';
-    t.querySelector('small').textContent=st.on?(st.email||'Your account')+' · with '+via+' · your base is saved online':'Your base is saved on this device. It goes online when the server can be reached';
+// Settings → Account: who is signed in, when the base last reached the server, and signing out (or back in)
+{const ago=ms=>{const m=Math.round((Date.now()-ms)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago';};
+  function acctSync(){const st=NET.st,t=$('acctSt');let a=null;try{a=localStorage.getItem('tc.auth');}catch(_){}
+    const lost=!a&&st.err==='auth',via=st.via==='google'?'Google':st.via==='apple'?'Apple':'email',last=st.saved?'last saved online '+ago(st.saved):'not saved online yet';
+    t.firstChild.textContent=lost?'Signed out ':st.on&&st.err!=='offline'?'Signed in ':'Offline ';
+    t.querySelector('small').textContent=lost?'Sign in again to save your progress online. Until then it is saved on this device only':
+      st.on&&!st.err?(st.email||'Your account')+' · with '+via+' · '+(NET.pending()?'saving… ':'')+last:
+      st.on?(st.email||'Your account')+' · '+last+'. '+NET.why():'Your base is saved on this device and goes online when the server can be reached · '+last;
     // signed in but offline still shows Sign out: the account is on this device even when the server can't be reached
-    let a=null;try{a=localStorage.getItem('tc.auth');}catch(_){}$('acctOut').hidden=!a;}
-  $('acctOut').onclick=()=>{if(confirm(NET.st.on?'Sign out? Your base stays saved online. This device goes back to the sign-in screen.':'You are offline. Changes made since the game was last online will be lost if you sign out now. Sign out anyway?')){try{localStorage.setItem('tcSignedOut','1');}catch(_){}NET.signOut();}};
+    const b=$('acctOut');b.hidden=!a&&!lost;b.textContent=lost?'Sign in':'Sign out';}
+  $('acctOut').onclick=async()=>{if($('acctOut').textContent==='Sign in')return location.reload(); // the sign-in screen shows; this device's newer progress goes up after it
+    if(!confirm(NET.st.on?'Sign out? Your base stays saved online. This device goes back to the sign-in screen.':'You are offline. Changes made since the game was last online will be lost if you sign out now. Sign out anyway?'))return;
+    try{localStorage.setItem('tcSignedOut','1');}catch(_){}if(!await NET.signOut())try{localStorage.removeItem('tcSignedOut');}catch(_){}};
   const _sync=syncSettings;syncSettings=function(){_sync();acctSync();};}
 
 }
