@@ -544,8 +544,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <div class="loading" id="loading"><span id="loadTxt">Building the battlefield…</span><span class="lbar"><i></i></span></div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
 // sign-in test page: everything this page stores lives under its own prefix, so testing here never touches the live game's base or guest account on this device
 (()=>{const P='tcTest:';let real;try{real=window.localStorage;}catch(_){return;}
 const mine=()=>{const o=[];for(let i=0;i<real.length;i++){const k=real.key(i);if(k&&k.startsWith(P))o.push(k.slice(P.length));}return o;};
@@ -1887,7 +1886,25 @@ function attackPlan(att,h,rng){const c=cmpFor(h),pool=['rifle','rifle','truck','
 // split 20% of what you own between the buildings that hold it, so destroying them yields it
 function defenseLoot(snap,res,h){const holders={g:[],f:[],m:[],i:[]};snap.forEach((o,ix)=>{const st=BK[o.k].store;if(st&&!o.fresh)holders[st].push([ix,capFor(st,o.lv)]);if(o.k==='hq')['g','f','m'].forEach(r=>holders[r].push([ix,5000*h]));});
   const out={};RES.forEach(r=>{const tot=holders[r].reduce((s,x)=>s+x[1],0);holders[r].forEach(([ix,c])=>{(out[ix]=out[ix]||{})[r]=Math.floor(res[r]*.2*c/Math.max(1,tot));});});return out;}
-function buildDefense(){const L=defendSim.L,lm=defenseLoot(L.snap,L.res,L.myHq);L.snap.forEach((o,ix)=>{if(BK[o.k].item)placeItem(o.k,o.x,o.z,true,L.myHq,wallYaw(o,L.snap),o.lv);else placeB(o.k,o.x,o.z,o.lv,lm[ix]||{},o.fresh);});}
+function buildSnap(snap,res,h){const lm=defenseLoot(snap,res,h);snap.forEach((o,ix)=>{if(BK[o.k].item)placeItem(o.k,o.x,o.z,true,h,wallYaw(o,snap),o.lv);else placeB(o.k,o.x,o.z,o.lv,lm[ix]||{},o.fresh);});}
+function buildDefense(){const L=defendSim.L;buildSnap(L.snap,L.res,L.myHq);}
+/* ---------- real players: your defense goes online, and a raid can be on a copy of another player's real base ---------- */
+// your base as others raid it, the same copy a simulated attack uses: stored pieces placed where they would go, no obstacles
+function defenseSnap(){if(!BASE||!Array.isArray(BASE.blds)||!BASE.res)return null;const h=baseHq();
+  const src=BASE.blds.some(o=>o.stash)?(()=>{const c=BASE.blds.map(o=>{const q=Object.assign({},o);delete q.stash;return q;});autoPlace(c,h);return c;})():BASE.blds;
+  const layout=src.filter(o=>!BK[o.k].obs&&o.x!=null&&isFinite(o.x)&&isFinite(o.z)).map(o=>{const q={k:o.k,x:Math.round(o.x*1000)/1000,z:Math.round(o.z*1000)/1000,lv:o.lv||1};if(o.y)q.y=Math.round(o.y*1e4)/1e4;if(o.fresh)q.fresh=true;return q;});
+  return {hq:h,layout,res:{g:Math.floor(BASE.res.g||0),f:Math.floor(BASE.res.f||0),m:Math.floor(BASE.res.m||0)}};}
+// another player's base as the server sent it is hostile input: only known kinds, no more of each than that HQ level allows,
+// levels that HQ allows, positions on the board, and no more resources than its storages can hold. Null when it isn't a usable base
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+function realSnap(t){if(!t||!Array.isArray(t.layout))return null;const h=clamp(Math.floor(+t.hq)||1,1,HQ_MAX),e=11.4+mapExt(h)+1,n={},snap=[];
+  t.layout.slice(0,900).forEach(o=>{if(!o||typeof o.k!=='string'||!own(BK,o.k)||BK[o.k].obs||!own(LIMIT,o.k))return;const x=+o.x,z=+o.z;
+    if(!isFinite(x)||!isFinite(z)||Math.abs(x)>e||Math.abs(z)>e)return;if((n[o.k]=(n[o.k]||0)+1)>LIMIT[o.k](h))return;
+    const q={k:o.k,x,z,lv:o.k==='hq'?h:clamp(Math.floor(+o.lv)||1,1,maxLv(o.k,h)),fresh:o.fresh===true};if(isFinite(+o.y)&&Math.abs(+o.y)<7)q.y=+o.y;snap.push(q);});
+  if(!snap.some(o=>o.k==='hq'))return null;
+  const cap={g:5000*h,f:5000*h,m:5000*h,i:0};snap.forEach(o=>{const st=BK[o.k].store;if(st&&!o.fresh)cap[st]+=capFor(st,o.lv);});
+  const r=t.res&&typeof t.res==='object'?t.res:{},res={};RES.forEach(k=>{const v=+r[k];res[k]=clamp(isFinite(v)?Math.floor(v):0,0,cap[k]||0);});
+  return {hq:h,snap,res};}
 function setupDefense(L,watch){menuMusic(false);defendSim={L,idx:0,done:false,watch,acc:0,saved:{cur}};cur=L.fac;attOverride=Math.max(1+.048*(L.hq-1),1+BAL.att*(maxLv('intel',L.hq)-1));simRng=mulberry(L.seed);sfxQ=[];
   clearBattle();mode='defend';withSim(()=>buildLayout('defend'));cards=[];armed=null;loot={g:0,f:0,m:0,i:0};timeLeft=RAID_TIME;battleT=0;endT=0;state='battle';tut=null;result=null;}
 function defendStep(dt){const D=defendSim;withSim(()=>{while(D.idx<D.L.plan.length&&D.L.plan[D.idx].t<=battleT){const u=D.L.plan[D.idx++],sp=snapDeploy(u.x,u.z);if(!sp)continue;
@@ -2804,13 +2821,13 @@ const zoneMat=new T.MeshBasicMaterial({color:0xe0503c,transparent:true,opacity:.
 const zone=new T.Mesh(new T.PlaneGeometry(1,1),zoneMat);zone.rotation.x=-Math.PI/2;zone.visible=false;scene.add(zone);
 const zoneEdge=new T.LineSegments(new T.EdgesGeometry(new T.PlaneGeometry(1,1)),new T.LineBasicMaterial({color:0xe0503c}));zoneEdge.rotation.x=-Math.PI/2;zoneEdge.visible=false;scene.add(zoneEdge);
 function buildLayout(m){landSoon();wallHq=m==='mine'?baseHq():m==='defend'?defendSim.L.myHq:m==='full'?raidHq:1;setMapSize(mapExt(wallHq));CMP=cmpFor(m==='tutorial'?5:wallHq);resetItems();
-  fixedWalls=m==='full'||(m==='defend'&&!defendSim.L.free);
+  const real=m==='full'&&mapTarget&&mapTarget.real;fixedWalls=(m==='full'&&!real)||(m==='defend'&&!defendSim.L.free);
   if(m==='tutorial'){
     addB('outpost',2.2,.4,{r:.75,hp:2400,h:.5,hq:true,loot:{g:2000,f:2000,m:1000}});
     addB('mg',1.1,1.8,{r:.3,hp:700,h:1.1,def:'mg'});
     addB('fuel',3.4,-1.2,{r:.6,hp:900,loot:{f:1500}});
   }else{
-    if(m==='mine')buildMine();else if(m==='defend')buildDefense();else genBase(raidHq);
+    if(m==='mine')buildMine();else if(m==='defend')buildDefense();else if(real)buildSnap(mapTarget.snap,mapTarget.res,raidHq);else genBase(raidHq);
     // only generated enemy camps (and replays from before free building) have a fixed wall
     if(fixedWalls){const X0=CMP.x0,X1=CMP.x1,Z0=-CMP.z,Z1=CMP.z,s=.36,put=(x,z,yaw)=>{addWall(x,z,yaw);walls[walls.length-1].perim=true;};
     alongLine(X0,Z0,X1,Z0,s,put);alongLine(X0,Z1,X1,Z1,s,put);alongLine(X1,Z0+s,X1,Z1-s,s,put);alongLine(X0,Z0+s,X0,-.9,s,put);alongLine(X0,.9,X0,Z1-s,s,put);}
@@ -3126,7 +3143,8 @@ function endBattle(cancelled){state='ended';armed=null;zone.visible=zoneEdge.vis
   document.getElementById('endTitle').textContent=result.title;
   document.getElementById('endPct').textContent=s.pct+'% destroyed in '+fmtClock(Math.max(0,RAID_TIME-timeLeft));
   document.getElementById('endLoot').innerHTML=[['g','Gold'],['f','Fuel'],['m','Munitions']].map(([k,n])=>`<div><i class="dot ${k}"></i>${n}<b>${fmtN(loot[k]||0)}</b></div>`).join('')+(result.banked?`<div class="muted" style="font-size:12px">Stored in your base: ${['g','f','m'].map(r=>fmtN(result.banked[r])+' '+RESN[r].toLowerCase()).join(' · ')}${['g','f','m'].some(r=>result.banked[r]<Math.round(loot[r]))?' (storage full, upgrade your storages)':''}</div>`:'');
-  if(mode==='full'&&mapTarget){mapPending=Object.assign({},mapTarget,{stars:s.stars,loot:{g:Math.round(loot.g||0),f:Math.round(loot.f||0),m:Math.round(loot.m||0)}});mapTarget=null;}else mapPending=null;
+  if(mode==='full'&&mapTarget&&mapTarget.real){NET.raidDone(mapTarget.id,s.stars,s.pct).catch(()=>{});mapTarget=null;mapPending=null;}
+  else if(mode==='full'&&mapTarget){mapPending=Object.assign({},mapTarget,{stars:s.stars,loot:{g:Math.round(loot.g||0),f:Math.round(loot.f||0),m:Math.round(loot.m||0)}});mapTarget=null;}else mapPending=null;
   const nb=document.getElementById('endNext');nb.textContent=mapPending?'Back to map':mode==='tutorial'?'Start full raid':'Raid again';
   $('menuBtn').hidden=$('cancelBtn').hidden=$('spdBtn').hidden=true;$('tray').hidden=true;prompt('',0);celebrate(result);xrDirty=true;}
 
@@ -3285,7 +3303,7 @@ function mmBar(i,t){const S=60/84/4,p=NIGHT[i];mmDrone(t,16*S);
 function menuMusic(on){if(on&&!mmLoop&&AC&&soundOn&&prefs.sound&&prefs.music){mmBus=AC.createGain();mmBus.gain.setValueAtTime(0,AC.currentTime);mmBus.gain.linearRampToValueAtTime(.75,AC.currentTime+1.2);mmBus.connect(master);
     let n=0,next=AC.currentTime+.15;const tick=()=>{while(next<AC.currentTime+.6){next+=mmBar(n%4,next);n++;}};tick();mmLoop=setInterval(tick,150);}
   else if(!on&&mmLoop){clearInterval(mmLoop);mmLoop=0;const b=mmBus,t=AC.currentTime;b.gain.cancelScheduledValues(t);b.gain.setValueAtTime(b.gain.value,t);b.gain.linearRampToValueAtTime(0,t+.6);setTimeout(()=>b.disconnect(),2500);mmBus=null;}}
-function goMenu(){$('app').classList.remove('raid');if(state!=='menu')drum('menu');menuMusic(true);if(TTS)TTS.cancel();if(defendSim){stopDefense();$('enemyHq').hidden=true;$('cancelBtn').textContent='Cancel raid';}if(state==='battle'&&mode==='full')consumeArmy();leaveAt=cancelAt=-1e9;$('menuBtn').textContent='Menu';$('menuBtn').hidden=$('cancelBtn').hidden=$('spdBtn').hidden=true;state='menu';xrTutPick=false;result=null;clearBattle();buildLayout('mine');cards=[];refreshCards();
+function goMenu(){if(mapTarget&&mapTarget.real){if(state==='battle'){const s=stats();NET.raidDone(mapTarget.id,s.stars,s.pct).catch(()=>{});}mapTarget=null;}$('app').classList.remove('raid');if(state!=='menu')drum('menu');menuMusic(true);if(TTS)TTS.cancel();if(defendSim){stopDefense();$('enemyHq').hidden=true;$('cancelBtn').textContent='Cancel raid';}if(state==='battle'&&mode==='full')consumeArmy();leaveAt=cancelAt=-1e9;$('menuBtn').textContent='Menu';$('menuBtn').hidden=$('cancelBtn').hidden=$('spdBtn').hidden=true;state='menu';xrTutPick=false;result=null;clearBattle();buildLayout('mine');cards=[];refreshCards();
   show('end',false);show('banner',false);show('basePanel',false);show('menu',true);$('radio').hidden=true;$('enemyHq').hidden=true;prompt('',0);{const c=CMP;orb.target.set((c.x0+c.x1)/2-.8,0,0);orb.r=clamp((canvasEl.clientWidth<canvasEl.clientHeight?26:18)*c.z/3.6,orb.minR,orb.maxR);}xrDirty=true;}
 
 /* ---------- step ---------- */
@@ -3928,8 +3946,15 @@ function setMap(id){if(MAPT===MAPS[id])return;landSoon();const reshape=!!MAPT.du
   [water.material,seaMat,M.rock,M.shrub,M.boulder].forEach(m=>m.color.convertSRGBToLinear());if(typeof pineTrees!=='undefined')pineTint();puddles.visible=MAPT.mud;if(reshape){const e=MAPE;MAPE=-1;setMapSize(e);}setWeather(wx);
   $('mapName').textContent=MAPT.name;document.querySelectorAll('[data-map]').forEach(b=>b.setAttribute('aria-pressed',String(MAPS[b.dataset.map]===MAPT)));}
 document.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{b.textContent='Loading…';setTimeout(()=>{setMap(b.dataset.map);b.textContent=b.dataset.label;},20);});
-function begin(m){if(m==='full'&&armyEmpty()){enterBase();baseTab='army';renderBasePanel();prompt('Train an army first: your raid cards are the units you train.',4);return;}
-  if(m==='full'&&!raidGo){openRaidPick();return;}if(m==='full'&&!mapTarget&&mapOn&&onboarded)mapTarget=mapMatch();if(!AC){try{audioInit();}catch(_){}}if(AC){AC.resume();soundOn=true;}syncSnd();startBattle(m);}
+let seeking=false;
+function begin(m,searched){if(m==='full'&&armyEmpty()){enterBase();baseTab='army';renderBasePanel();prompt('Train an army first: your raid cards are the units you train.',4);return;}
+  if(m==='full'&&!raidGo&&!searched){openRaidPick();return;}
+  // a real player's base first: the server picks one of another faction near your HQ level and keeps it for this raid. With nobody
+  // available (or offline) a robot base stands in, the same way and as quickly as before, so the two can't be told apart
+  if(m==='full'&&!mapTarget&&!searched&&typeof NET!=='undefined'&&NET.st.on){if(seeking)return;seeking=true;prompt('Looking for an enemy base…',0);
+    NET.findTarget(PLAYER_HQ).then(t=>{const s=t&&t.fac!==cur&&realSnap(t);if(s)mapTarget={real:true,id:t.id,name:t.name,fac:t.fac,hq:s.hq,snap:s.snap,res:s.res,wx:nextWx};})
+      .catch(()=>{}).finally(()=>{seeking=false;prompt('',0);if(state==='base')begin(m,true);});return;}
+  if(m==='full'&&!mapTarget&&mapOn&&onboarded)mapTarget=mapMatch();if(!AC){try{audioInit();}catch(_){}}if(AC){AC.resume();soundOn=true;}syncSnd();startBattle(m);}
 /* ---------- the world map: Attack! opens it, you pick a target, the raid plays on the table and its result moves the map.
    It runs in its own frame (MAP_HTML), keeps its state on this device, and can be switched off in Settings ---------- */
 let mapOn=true;try{mapOn=localStorage.getItem('tc.mapOn')!=='0';}catch(_){}
@@ -4142,7 +4167,9 @@ function mapSync(){if(!palms)return;sweepDuneObs();const lake=MAPT.lake,dunes=!!
     const c=new T.Color().setHSL(.0,0,1).multiplyScalar(.85+rnd()*.3);palms.setColorAt(n,c);n++;}
   palms.count=n;palms.instanceMatrix.needsUpdate=true;if(palms.instanceColor)palms.instanceColor.needsUpdate=true;}
 mapSync();
-window.__tc={get dbg(){return {bridgeG,ROAD,BRIDGE,MAPE,mapDecor,battleT,timeLeft};},setPace(v){PACE=v;},BAL,debugAttack:(seed,att)=>debugAttack(seed,att),balance:async(h,n,att)=>{const B=BASE;BASE=maxedBase(h);const out=[];for(let i=1;i<=n;i++)out.push(await debugAttack(i*7919,att||h));BASE=B;return out;},setMap,land,landBake,gfx,GFX,iconFor:(k,l)=>iconFor(k,l),setWeather,get wx(){return wx;},runDefense:L=>runDefense(L),get base(){return BASE;},M,scene,cam,orb,fire,tankFor,truckFor,ifvFor,makeStingerTeam,soldier,heliFor,jetFor,makeLancet,makeQuad,setFaction,get NAMES(){return NAMES;},get strikes(){return strikes;},callStrike,goMenu,get xp(){return serviceXp;},set xp(v){serviceXp=v;saveXp();renderBadge();},turnBoard,PIV,xrFrame,ctrls,xrSim(on){xrMode=on;if(state==='base')renderBasePanel();xrUI.visible=on;xrDirty=true;uiYaw=null;$('app').classList.toggle('xr',on);},get xrPanel(){return xrPanel;},xpSelect,xrBaseSelect,xrDraw(){xrMode=true;xrDirty=true;drawXR();xrMode=false;},snow:snowfall,get xrUI(){return xrUI;},get result(){return result;},endBattle,get atts(){return atts;},get defs(){return defs;},get blds(){return blds;},get state(){return state;},get tut(){return tut;},run(sec){for(let i=0;i<sec*30;i++){step(1/30);updPool(ADD,1/30);updPool(SMK,1/30);}hud();},deployAt(x,z){return onGroundTap(x,z);},arm:armCard};
+window.__tc={raidT:{snap:()=>defenseSnap(),start(){enterBase();raidGo=true;try{begin('full');}finally{raidGo=false;}},end:()=>endBattle(false),get state(){return state;},get target(){return mapTarget;},get pending(){return mapPending;},
+  get info(){return {real:!!(mapTarget&&mapTarget.real),label:$('enemyHq').textContent,mg:blds.filter(b=>b.kind==='mg').length,lim:LIMIT.mg(raidHq),fixed:fixedWalls,hq:raidHq,lootI:blds.reduce((s,b)=>s+((b.loot&&b.loot.i)||0),0),lootG:blds.reduce((s,b)=>s+((b.loot&&b.loot.g)||0),0),n:blds.length};}},
+  get dbg(){return {bridgeG,ROAD,BRIDGE,MAPE,mapDecor,battleT,timeLeft};},setPace(v){PACE=v;},BAL,debugAttack:(seed,att)=>debugAttack(seed,att),balance:async(h,n,att)=>{const B=BASE;BASE=maxedBase(h);const out=[];for(let i=1;i<=n;i++)out.push(await debugAttack(i*7919,att||h));BASE=B;return out;},setMap,land,landBake,gfx,GFX,iconFor:(k,l)=>iconFor(k,l),setWeather,get wx(){return wx;},runDefense:L=>runDefense(L),get base(){return BASE;},M,scene,cam,orb,fire,tankFor,truckFor,ifvFor,makeStingerTeam,soldier,heliFor,jetFor,makeLancet,makeQuad,setFaction,get NAMES(){return NAMES;},get strikes(){return strikes;},callStrike,goMenu,get xp(){return serviceXp;},set xp(v){serviceXp=v;saveXp();renderBadge();},turnBoard,PIV,xrFrame,ctrls,xrSim(on){xrMode=on;if(state==='base')renderBasePanel();xrUI.visible=on;xrDirty=true;uiYaw=null;$('app').classList.toggle('xr',on);},get xrPanel(){return xrPanel;},xpSelect,xrBaseSelect,xrDraw(){xrMode=true;xrDirty=true;drawXR();xrMode=false;},snow:snowfall,get xrUI(){return xrUI;},get result(){return result;},endBattle,get atts(){return atts;},get defs(){return defs;},get blds(){return blds;},get state(){return state;},get tut(){return tut;},run(sec){for(let i=0;i<sec*30;i++){step(1/30);updPool(ADD,1/30);updPool(SMK,1/30);}hud();},deployAt(x,z){return onGroundTap(x,z);},arm:armCard};
 {const L=$('loading');L.classList.add('ready');setTimeout(()=>L.classList.add('out'),450);setTimeout(()=>{L.hidden=true;},1100);}
 $('rkBadge').onclick=()=>nameDlg(false);
 // the first screen: setting up a new commander, the base while you are still learning, then the world map
@@ -4230,7 +4257,7 @@ var NET=(()=>{
     lastPush=Date.now();
     try{let t;try{t=await write(u,srv(),keepalive,o);}catch(e){if(e.status!==401||!ses)throw e;ses.x=0;if(await ready()!=='ok')throw e;t=await write(u,srv(),false,o);}   // token refused: refresh it once
       if(!t){st.conflict=true;return settle();}
-      ls.set('tc.pushed',s);known(t);}
+      ls.set('tc.pushed',s);known(t);publish().catch(()=>{});}
     catch(e){if(!ses)st.on=false;st.err=!ses?'auth':!e.status?'offline':e.status===413||(e.status===400&&/size|large|check/i.test(e.message))?'big':'server';warn();}}
   // which copy to keep, decided by the server's stamp (device clocks don't matter):
   //  online copy unchanged since this device last saw it → this device's copy goes up;
@@ -4269,6 +4296,17 @@ var NET=(()=>{
   const why=()=>st.err==='offline'?'The server can\'t be reached; it is saved on this device and goes up when you are back online.':
     st.err==='big'?'Your save is too big to go online.':st.err==='auth'?'Sign in again to save it online.':st.err==='old'?'Reload the page to get the newest version of the game.':
     st.err==='server'?'The server refused it; it will try again.':'';
+
+  /* real-player raids: this player's defense goes online after a save (the server checks and rebuilds it), at once when the layout
+     or HQ changed, otherwise at most every 10 minutes for the resources; a raid can then be on a copy of another player's base */
+  let pubAt=0,pubL='';
+  async function publish(){if(!st.on||!ses||typeof defenseSnap!=='function')return;const d=defenseSnap();if(!d||!d.layout.length)return;
+    const l=sig({l:JSON.stringify([d.hq,d.layout])}),now=Date.now();if(now-pubAt<30000||(l===pubL&&now-pubAt<600000))return;pubAt=now;
+    const r=await rpc('publish_base',{p_hq:d.hq,p_layout:d.layout,p_res:d.res});if(r==='ok')pubL=l;}
+  async function findTarget(hq){if(!st.on||!ses)return null;
+    const r=await Promise.race([rpc('find_target',{p_hq:hq}),new Promise(ok=>setTimeout(()=>ok(null),5000))]),t=Array.isArray(r)&&r[0];
+    if(!t||typeof t.id!=='string'||typeof t.faction!=='string'||!Object.prototype.hasOwnProperty.call(FAC_NAME,t.faction))return null;
+    return {id:t.id,name:typeof t.name==='string'&&/^[A-Za-z0-9 ]{3,15}$/.test(t.name)?t.name:'Commander',fac:t.faction,hq:t.hq,layout:t.layout,res:t.res};}
 
   /* names and factions: the server has the final word */
   async function profile(){const r=await rpc('my_profile');const p=r&&r[0]||{};
@@ -4342,6 +4380,7 @@ var NET=(()=>{
   const pending=()=>!!ls.get('tc.base')&&sig(snap())!==ls.get('tc.pushed');
 
   return {st,online,oauth,oauthReturn,providers,googleButton,signUp,signIn,confirm,resend,forgot,reset,signOut,push,soon,pending,why,
+    findTarget,raidDone:(id,stars,pct)=>rpc('raid_done',{p_target:id,p_stars:stars|0,p_pct:pct|0}),
     nameFree:n=>rpc('name_free',{n}),claimName:n=>rpc('claim_name',{n}),setFaction:f=>rpc('set_faction',{f})};
 })();
 
