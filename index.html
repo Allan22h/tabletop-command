@@ -731,7 +731,7 @@ let AC=null,master=null,noiseBuf=null,soundOn=false,warm=true,lastRadio=-99,last
 function audioInit(){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.85;const lim=AC.createDynamicsCompressor();lim.threshold.value=-6;lim.ratio.value=12;master.connect(lim).connect(AC.destination);
   const len=AC.sampleRate*2;noiseBuf=AC.createBuffer(1,len,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;}
 function env(g,t0,dur,peak,att=.005,rel=.05){g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(peak,t0+att);g.gain.setValueAtTime(peak,Math.max(t0+att,t0+dur-rel));g.gain.linearRampToValueAtTime(0,t0+dur);}
-function noiseSrc(t0,dur){const s=AC.createBufferSource();s.buffer=noiseBuf;s.loop=true;s.start(t0,Math.random()*1.5);s.stop(t0+dur+.1);return s;}
+function noiseSrc(t0,dur){t0=Math.max(0,t0);const s=AC.createBufferSource();s.buffer=noiseBuf;s.loop=true;s.start(t0,Math.random()*1.5);s.stop(t0+dur+.1);return s;}
 function filt(type,f,q){const b=AC.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q||.7;return b;}
 function shaper(k){const n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=(1+k)*x/(1+k*Math.abs(x));}const w=AC.createWaveShaper();w.curve=c;return w;}
 // radio bus: band-pass 300-3000 Hz, saturation, compression
@@ -3236,7 +3236,7 @@ function snareHit(t,v){const n=noiseSrc(t,.25),hp=AC.createBiquadFilter(),g=AC.c
 // cadences: [time, loudness, flam]; a flam is a soft grace note just before the stroke
 const DRUM={raid:[...Array.from({length:14},(_,k)=>[k*.04,.22+k*.03]),[.62,1,1],[.86,.9,1]], // roll building into two accents
   menu:[[0,.75,1],[.16,.5]],base:[[0,.5],[.11,.45],[.22,.85,1]]};
-function drum(k){if(!AC||!soundOn)return;const t0=AC.currentTime+.02;DRUM[k].forEach(([dt,v,fl])=>{if(fl)snareHit(t0+dt-.028,v*.35);snareHit(t0+dt,v);});}
+function drum(k){if(!AC||!soundOn)return;const t0=AC.currentTime+.04;try{DRUM[k].forEach(([dt,v,fl])=>{if(fl)snareHit(Math.max(0,t0+dt-.028),v*.35);snareHit(t0+dt,v);});}catch(_){}}
 // menu and base music: "Night march", an original drum loop synthesized live. Muffled drums, ticking rim, brushed snare,
 // a low pulsing drone, and a radar sweep with two pings once per round. Plays on the menu and in your base, stops for raids and defenses.
 let mmBus=null,mmLoop=0;
